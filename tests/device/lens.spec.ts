@@ -1,7 +1,7 @@
 // lens.spec.ts: the main flows on a real phone. Run with `npm run test:android`.
 // Only what a real phone can show: Playwright on the computer covers the rest (npm run check).
 import path from 'node:path';
-import {adb, APP_ID, appMemoryMb, closeShareSheet, expect, importPhoto, pressPhoneBack, screenTexts, swipeOnPage, test, topActivity, waitForOcr} from './phone';
+import {adb, APP_ID, appMemoryMb, closeShareSheet, expect, findScreenTextByScrolling, importPhoto, pressPhoneBack, screenTexts, swipeOnPage, test, topActivity, waitForOcr} from './phone';
 
 const PHOTOS = path.resolve('tests/fixtures/photos');
 
@@ -47,9 +47,11 @@ test('P.4 Export PDF opens the Android share sheet with the PDF', async ({app: {
     await expect.poll(topActivity, {timeout: 20_000}).toContain('intentresolver');
     const texts = screenTexts();
     expect(texts.some((t) => t.endsWith('.pdf'))).toBe(true);
-    // The family path: if Signer Dev is installed, it is offered for the PDF.
+    // The family path: if Signer Dev is installed, it is offered for the PDF. The sheet
+    // lists more apps than fit on the screen, so scroll it (Dec 2026: with many apps
+    // installed, Signer Dev sat below the visible part and the test failed).
     if (adb('shell', 'pm', 'list', 'packages', 'org.openwaqf.signer.dev').includes('signer.dev')) {
-        expect(texts).toContain('Signer Dev');
+        expect(await findScreenTextByScrolling('Signer Dev'), 'Signer Dev is offered in the share sheet').toBe(true);
     }
     await closeShareSheet();
 });

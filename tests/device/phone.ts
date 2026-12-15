@@ -45,6 +45,25 @@ export function tapScreenText(text: string) {
 export const pressPhoneBack = () => adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
 
 /**
+ * Look for a text on a native screen that scrolls (the share sheet lists more apps than
+ * fit on the screen). Swipes up until the text shows, or until the screen stops changing.
+ */
+export async function findScreenTextByScrolling(text: string, maxSwipes = 6): Promise<boolean> {
+    const [w, h] = (adb('shell', 'wm', 'size').match(/(\d+)x(\d+)\s*$/) || []).slice(1).map(Number);
+    let before = '';
+    for (let i = 0; i <= maxSwipes; i++) {
+        const texts = screenTexts();
+        if (texts.includes(text)) return true;
+        if (texts.join('|') === before) return false; // the end of the list
+        before = texts.join('|');
+        const x = String(Math.round(w / 2));
+        adb('shell', 'input', 'swipe', x, String(Math.round(h * 0.8)), x, String(Math.round(h * 0.35)), '300');
+        await sleep(1000);
+    }
+    return false;
+}
+
+/**
  * Close the Android share sheet and wait until Lens is in front again. A Back press while
  * the sheet is still loading its targets is ignored by Android, so press until it closes.
  */
