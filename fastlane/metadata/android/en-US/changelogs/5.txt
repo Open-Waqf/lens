@@ -1,0 +1,1 @@
+A smaller, lighter app: unused code was removed, so the download is smaller and Lens takes less space on your phone. Nothing changes in how you scan, and your documents stay as they are.
