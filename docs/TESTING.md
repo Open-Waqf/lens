@@ -59,5 +59,7 @@ tells you to remove it from the list, so the list only shrinks.
 ## Other checks
 
 - `npm run test:no-telemetry [apk-or-aab]`: scans an Android build for analytics and
-  crash-reporting SDKs. The release runs it on the APK and on the signed bundle.
+  crash-reporting SDKs. The release runs it on the APK and on the signed bundle. R8 renames
+  classes in the release, so the scan also reads R8's name map (`mapping.txt`, found by
+  itself next to a build in `android/app/build/outputs/`).
 - `npm run vault:verify <file.slbk>`: prints a backup's plain header without the password.

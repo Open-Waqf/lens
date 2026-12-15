@@ -59,6 +59,11 @@ stable and Signer uses the same versions. Nothing to upgrade.
   need it.
 - Keep all `@capacitor/*` packages on the same minor version (for example all 8.6.x), and run
   `npx cap sync android` after any change to them.
+- The Android app is shrunk by R8 (`minifyEnabled true` in `android/app/build.gradle`, for
+  Lens Dev and for the release). R8 removes library code the app never calls: the release
+  holds about 1.9 MB of DEX code instead of 11.7 MB. Google Play asks for it above 10 MB.
+  After adding or updating a native plugin, test it in Lens Dev on a phone: a plugin that
+  R8 breaks fails there too. If one does, add a keep rule to `android/app/proguard-rules.pro`.
 
 ## Removed on purpose (Nov 2026)
 

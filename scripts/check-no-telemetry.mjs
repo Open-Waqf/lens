@@ -53,6 +53,15 @@ function findHits(source, label, hits) {
     }
 }
 
+// The R8 name map that belongs to a build output, or '' when there is none:
+// .../outputs/apk/release/app-release.apk -> .../outputs/mapping/release/mapping.txt
+function mappingFor(apkPath) {
+    const m = path.resolve(apkPath).match(/^(.*[\\/]outputs)[\\/](?:apk|bundle)[\\/]([^\\/]+)[\\/]/);
+    if (!m) return '';
+    const mappingPath = path.join(m[1], 'mapping', m[2], 'mapping.txt');
+    return fs.existsSync(mappingPath) ? mappingPath : '';
+}
+
 function writeReport(reportPath, lines) {
     if (!reportPath) return;
     fs.mkdirSync(path.dirname(reportPath), {recursive: true});
@@ -94,9 +103,20 @@ function main() {
         findHits(source, `content:${name}`, hits);
     }
 
+    // The build is shrunk by R8, which renames most classes, so a tracker's class path is
+    // no longer readable in the DEX. R8 writes the real names to mapping.txt: scan that too.
+    const mappingPath = mappingFor(apkPath);
+    if (mappingPath) {
+        const mapping = fs.readFileSync(mappingPath, 'latin1').toLowerCase();
+        findHits(mapping, 'mapping.txt', hits);
+        // The map writes class names with dots; the signatures use slashes.
+        findHits(mapping.replaceAll('.', '/'), 'mapping.txt', hits);
+    }
+
     const uniqueHits = Array.from(new Set(hits));
     const reportLines = [
         `APK: ${apkPath}`,
+        `Name map: ${mappingPath || 'none found (build not shrunk, or scanned outside the build folder)'}`,
         `Entries scanned: ${names.length}`,
         `Telemetry hits: ${uniqueHits.length}`,
         '',

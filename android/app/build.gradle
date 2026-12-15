@@ -42,15 +42,21 @@ android {
     }
     buildTypes {
         // Test builds install next to the Play Store app: own id and name ("Lens Dev",
-        // see src/debug/res), own data. Release builds are unchanged.
+        // see src/debug/res), own data.
+        // Both builds are shrunk by R8, which removes unused library code (Google Play asks
+        // for it once an app holds more than 10 MB of DEX code). "Lens Dev" loses the same
+        // code as the app that ships, so a plugin broken by shrinking shows up on the phone.
+        // Only the release also renames and optimizes what is left.
         debug {
             applicationIdSuffix ".dev"
             versionNameSuffix "-dev"
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         release {
-            minifyEnabled false
+            minifyEnabled true
             if (hasSigningConfig) signingConfig signingConfigs.release
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }
