@@ -17,7 +17,13 @@
  * path or read the database to prove OCR worked. Playwright in the real WebView can.
  */
 import {spawnSync} from 'node:child_process';
-import {ROOT, androidEnv, requireDevice} from './android-env.mjs';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import {ANDROID, ROOT, androidEnv, connectedPhones, requireDevice} from './android-env.mjs';
+
+const APP_ID = 'org.openwaqf.lens.dev';
+const APK = path.join(ANDROID, 'app/build/outputs/apk/debug/app-debug.apk');
 
 const args = process.argv.slice(2);
 const noInstall = args.includes('--no-install');
@@ -30,11 +36,26 @@ if (!requireDevice(env)) {
 }
 if (!noInstall) {
     console.log('▶ Installing a fresh Lens Dev build on the phone…');
-    const r = spawnSync('node', ['scripts/run-android.mjs'], {stdio: 'inherit', cwd: ROOT, env});
-    if (r.status !== 0) {
+    // Name the phone. With an emulator image on this computer, `cap run` otherwise asks
+    // which one to use, and when nobody can answer it ends without installing anything.
+    const phones = connectedPhones(spawnSync('adb', ['devices'], {encoding: 'utf8', env}).stdout);
+    const target = phones.length === 1 ? ['--target', phones[0]] : [];
+    const r = spawnSync('node', ['scripts/run-android.mjs', ...target], {stdio: 'inherit', cwd: ROOT, env});
+    if (r.status !== 0 || !phoneHasThisBuild()) {
         console.error('\n✖ Could not install Lens Dev (see above), so the tests were not run.');
+        if (r.status === 0) console.error('  The install reported no error, but the Lens Dev on the phone is not the build just made.');
         process.exit(1);
     }
+}
+
+// True when the Lens Dev on the phone is, byte for byte, the APK just built. Without this
+// check a skipped install goes unseen and the tests pass or fail on an old build.
+function phoneHasThisBuild() {
+    const sh = (...a) => (spawnSync('adb', ['shell', ...a], {encoding: 'utf8', env}).stdout || '').trim();
+    const onPhone = sh('pm', 'path', APP_ID).split('\n')[0].replace('package:', '').trim();
+    if (!onPhone || !fs.existsSync(APK)) return false;
+    const built = crypto.createHash('sha256').update(fs.readFileSync(APK)).digest('hex');
+    return sh('sha256sum', onPhone).split(/\s+/)[0] === built;
 }
 // A locked or sleeping phone makes every test time out after minutes with an unclear
 // error. Check first: wake the screen, keep it on while charging over USB, and stop with

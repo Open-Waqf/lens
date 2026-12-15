@@ -71,6 +71,13 @@ export function ensureGradlewExecutable() {
     }
 }
 
+// The ids of the phones that are connected and allowed, from the output of `adb devices`.
+export function connectedPhones(adbDevicesOutput) {
+    return (adbDevicesOutput || '').split('\n')
+        .map((l) => l.trim().match(/^(\S+)\tdevice$/)?.[1])
+        .filter(Boolean);
+}
+
 // Stop early with help if there is no phone or emulator to run on.
 export function requireDevice(env) {
     const adb = spawnSync('adb', ['devices'], {encoding: 'utf8', env});
@@ -78,7 +85,7 @@ export function requireDevice(env) {
         console.error('\n✖ adb (Android platform tools) was not found. Install the Android SDK, or set ANDROID_HOME.');
         process.exit(1);
     }
-    const devices = (adb.stdout || '').split('\n').filter((l) => /\tdevice$/.test(l));
+    const devices = connectedPhones(adb.stdout);
     const unauthorized = (adb.stdout || '').split('\n').some((l) => /\tunauthorized$/.test(l));
     const avdDir = path.join(HOME, '.android/avd');
     const hasAvd = fs.existsSync(avdDir) && fs.readdirSync(avdDir).some((f) => f.endsWith('.ini'));

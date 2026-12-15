@@ -40,6 +40,10 @@ Native screens (scanner, share sheet) are read through `uiautomator`.
 - Lens Dev (`org.openwaqf.lens.dev`) only. Every test starts it with no data: never keep
   real documents in Lens Dev. The Play Store app is never touched.
 - Keep the phone unlocked. About one minute.
+- The script names the connected phone for the install, then checks that the Lens Dev on
+  the phone is the build it just made. If not, it stops before the tests.
+- A phone on wireless debugging works too (`adb pair`, then `adb connect`). The screen is
+  only kept on over USB, so keep it awake yourself.
 - `-- --no-install` reuses the installed build. `-- -g "P.2"` runs one test.
 - Photos come from `tests/fixtures/photos/` (made by `scripts/make-photo-fixtures.mjs`).
   Add real phone photos there when you have them: they are harder than drawn pages.
