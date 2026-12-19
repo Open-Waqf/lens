@@ -19,6 +19,7 @@ import {AuthService} from '../services/auth-service';
 import {i18n, t, type LocaleCode} from '../lib/i18n';
 import {toUserErrorMessage} from '../lib/user-error';
 import {mapRestoreError} from '../lib/restore-error';
+import {safeBackupPath} from '../lib/backup-path';
 import {deleteOrphanStorageFiles, findOrphanStorageFiles} from '../services/storage-audit';
 
 import {CapacitorFileStore} from "../services/filestore/capacitor-store";
@@ -402,7 +403,7 @@ export class SettingsPage extends LitElement {
             },
             onFile: async (path, bytes) => {
                 try {
-                    const safe = sanitizePath(path);
+                    const safe = safeBackupPath(path);
                     await store.put(safe, bytes, 'image/jpeg');
                     received.add(safe);
                     this.backupProgress++;
@@ -812,16 +813,4 @@ export class SettingsPage extends LitElement {
             </section>
         `;
     }
-}
-
-function sanitizePath(unsafePath: string): string {
-    // 1. Remove directory traversal attempts
-    const clean = unsafePath.replace(/(\.\.(\/|\\))+/g, '');
-    // 2. Remove leading slashes
-    const relative = clean.replace(/^[\/\\]+/, '');
-    // 3. Only the app's own folders
-    if (!relative.startsWith('docs/') && !relative.startsWith('pages/')) {
-        throw new Error(`Security Warning: Skipping unauthorized file path: ${unsafePath}`);
-    }
-    return relative;
 }
