@@ -15,9 +15,10 @@ dependency, never something that happens to arrive through another package.
 
 - `npm audit --omit=dev` lists alerts in **shipped** code. These reach users. Fix them quickly,
   with the full test suite and a check on the phone.
-- `npm audit` (no flag) also lists alerts in **tools** (today: @capacitor/cli, @capacitor/assets
-  and vite-plugin-pwa pull in xmldom, sharp, brace-expansion and similar). They run only on
-  your machine with your own files, so they are not urgent. Take the fixes when Dependabot
+- `npm audit` (no flag) also lists alerts in **tools**. They run only on your machine with
+  your own files, so they are not urgent. Left today (December 2026), all moderate: css-what
+  under @capacitor/assets (no fix exists), and glob 11 and minimatch under vite-plugin-pwa's
+  workbox-build (the fix is a major glob version that workbox does not support yet). Take the fixes when Dependabot
   offers them, never with `npm audit fix --force` (it downgrades major versions).
 
 ## Updates (Dependabot)
@@ -57,7 +58,7 @@ stable and Signer uses the same versions. Nothing to upgrade.
 
 - Node 22 or newer (`.nvmrc`, `engines` in `package.json`): the Capacitor 8 CLI and Vitest 5
   need it.
-- Keep all `@capacitor/*` packages on the same minor version (for example all 8.6.x), and run
+- Keep all `@capacitor/*` packages on the same minor version (for example all 8.7.x), and run
   `npx cap sync android` after any change to them.
 - The Android app is shrunk by R8 (`minifyEnabled true` in `android/app/build.gradle`, for
   Lens Dev and for the release). R8 removes library code the app never calls: the release
