@@ -14,6 +14,10 @@ and shares them as a PDF or as images. No account, no ads, no cloud. It is built
 principle of **Amanah** (trust): your documents never leave your hands. Read the
 [privacy policy](PRIVACY_POLICY.md).
 
+**Get it:** [Google Play](https://play.google.com/store/apps/details?id=org.openwaqf.lens) or the
+[website](https://lens.open-waqf.org). The website shows a Google Play link in the empty
+library and in Settings, except on an iPhone or iPad; the Android app does not show it.
+
 ---
 
 ## What it does

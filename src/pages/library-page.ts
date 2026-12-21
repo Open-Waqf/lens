@@ -15,6 +15,7 @@ import {haptics} from "../services/haptics";
 import {ImpactStyle} from "@capacitor/haptics";
 import {showToast} from "../components/toast-notification";
 import {i18n, t} from '../lib/i18n';
+import {PLAY_URL, showPlayLink} from '../services/play-link';
 import {pruneSeenDocs} from '../services/seen-docs';
 import {deleteWithUndo, LIBRARY_CHANGED} from '../services/pending-delete';
 
@@ -548,9 +549,13 @@ export class LibraryPage extends LitElement {
                     <p class="text-sm text-slate-400 max-w-xs mx-auto mt-2">
                         ${t('library.no_scans_body')}
                     </p>
+                    ${showPlayLink() ? html`
+                    <a href=${PLAY_URL} target="_blank" rel="noopener noreferrer" data-testid="play-link"
+                       class="inline-flex items-center min-h-[44px] px-2 text-sm text-emerald-400 underline hover:text-emerald-300">${t('app.get_on_play')}</a>` : null}
                 </div>
 
-                <div class="absolute bottom-20 left-1/2 -translate-x-1/2 animate-bounce text-emerald-500">
+                <!-- In the flow under the text (not pinned to the bottom), so it never covers the Google Play link. -->
+                <div class="animate-bounce text-emerald-500">
                     <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                               d="M19 14l-7 7m0 0l-7-7m7 7V3"></path>

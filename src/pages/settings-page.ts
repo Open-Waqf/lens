@@ -5,6 +5,7 @@ import {haptics} from '../services/haptics';
 import {db} from '../services/db';
 import {FilePicker} from '@capawesome/capacitor-file-picker';
 import {getPlatformCaps} from '../services/platform';
+import {PLAY_URL, showPlayLink} from '../services/play-link';
 import {tryPersistStorage} from '../services/persist';
 import {getFileStore} from '../services/filestore';
 import {shareStream} from '../services/share';
@@ -645,6 +646,9 @@ export class SettingsPage extends LitElement {
                 ${this.renderStorage()}
                 ${this.renderErase()}
                 <p class="text-xs text-slate-400 px-1">${t('settings.privacy_body')} · v${pkg.version}</p>
+                ${showPlayLink() ? html`
+                    <a href=${PLAY_URL} target="_blank" rel="noopener noreferrer" data-testid="play-link"
+                       class="inline-flex items-center min-h-[44px] px-2 text-sm text-emerald-400 underline hover:text-emerald-300">${t('app.get_on_play')}</a>` : null}
             </div>
         `;
     }
