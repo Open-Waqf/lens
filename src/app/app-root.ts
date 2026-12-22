@@ -23,7 +23,7 @@ import {syncPrivacyScreen} from '../services/privacy-screen';
 import {resetAllStorage} from '../services/reset-storage';
 import {showToast} from "../components/toast-notification";
 import {hasIndexLossRiskFlag, runStorageHealthProbe} from '../services/storage-health';
-import {t} from '../lib/i18n';
+import {i18n, t} from '../lib/i18n';
 import type {ScanStage} from '../pages/scan/scan-session-state';
 
 type Route =
@@ -241,17 +241,18 @@ export class AppRoot extends LitElement {
 
     private updateSeoMeta(): void {
         if (typeof document === 'undefined') return;
-        const appName = t('seo.app_name');
-        const pageTitle = appName;
+        const pageTitle = t('seo.page_title');
         const description = t('seo.default_description');
         const keywords = t('seo.keywords');
         const locale = t('seo.locale');
         const localeAlt = t('seo.locale_alt');
-        const ogUrl = this.currentPublicUrl();
+        const ogUrl = this.canonicalUrl();
+        this.setCanonical(ogUrl);
 
         document.title = pageTitle;
         this.setMetaByName('description', description);
         this.setMetaByName('keywords', keywords);
+        this.setMetaByProperty('og:site_name', t('seo.app_name'));
         this.setMetaByProperty('og:title', pageTitle);
         this.setMetaByProperty('og:description', description);
         this.setMetaByProperty('og:locale', locale);
@@ -261,14 +262,29 @@ export class AppRoot extends LitElement {
         this.setMetaByName('twitter:description', description);
     }
 
-    private currentPublicUrl(): string {
+    /**
+     * The page's own address for search engines: the home page, or the home page in the
+     * language its address names (/?lang=ar). Each language is then a page of its own, as
+     * public/sitemap.xml lists them. Hash routes are not separate pages.
+     */
+    private canonicalUrl(): string {
+        const home = 'https://lens.open-waqf.org/';
         try {
-            const url = new URL(window.location.href);
-            // Hash routes are not canonical share URLs for crawlers/social cards.
-            return `${url.origin}${url.pathname}`;
+            const lang = new URLSearchParams(window.location.search).get('lang');
+            return lang && lang === i18n.getLocale() && lang !== 'en' ? `${home}?lang=${lang}` : home;
         } catch {
-            return 'https://lens.open-waqf.org/';
+            return home;
         }
+    }
+
+    private setCanonical(href: string): void {
+        let el = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+        if (!el) {
+            el = document.createElement('link');
+            el.setAttribute('rel', 'canonical');
+            document.head.appendChild(el);
+        }
+        el.setAttribute('href', href);
     }
 
     private setMetaByName(name: string, content: string): void {

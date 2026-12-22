@@ -18,6 +18,10 @@ principle of **Amanah** (trust): your documents never leave your hands. Read the
 [website](https://lens.open-waqf.org). The website shows a Google Play link in the empty
 library and in Settings, except on an iPhone or iPad; the Android app does not show it.
 
+Search engines: `public/sitemap.xml` lists one page per language (`/` and `/?lang=ar`). The app
+gives each one its own title, description and canonical address (`updateSeoMeta` in
+`src/app/app-root.ts`).
+
 ---
 
 ## What it does
