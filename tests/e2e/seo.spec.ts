@@ -26,3 +26,12 @@ test('the sitemap lists both language pages', async ({request}) => {
     expect(xml).toContain('<loc>https://lens.open-waqf.org/</loc>');
     expect(xml).toContain('<loc>https://lens.open-waqf.org/?lang=ar</loc>');
 });
+
+test('the icon answers at the address browsers and search engines ask for', async ({page, request}) => {
+    const res = await request.get('/favicon.ico');
+    expect(res.status()).toBe(200);
+    expect((await res.body()).length).toBeGreaterThan(500);
+    await page.goto('/#/library');
+    // the built site writes the address relative to the page ("./favicon.ico")
+    await expect(page.locator('link[rel=icon]')).toHaveAttribute('href', /^\.?\/favicon\.ico$/);
+});
