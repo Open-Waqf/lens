@@ -30,7 +30,7 @@ vi.mock('../../src/services/filestore', () => ({
             state.deletedPaths.push(path);
         }),
         put: vi.fn(),
-        get: vi.fn(),
+        get: vi.fn(async (path: string) => new TextEncoder().encode(path)),
     }),
 }));
 
@@ -64,6 +64,7 @@ vi.mock('../../src/services/db', () => {
             },
             pages: {
                 get: vi.fn(async (id: string) => state.pages.get(id)),
+                bulkGet: vi.fn(async (ids: string[]) => ids.map(id => state.pages.get(id))),
                 delete: vi.fn(async (id: string) => state.pages.delete(id)),
                 where: vi.fn((key: string) => ({
                     equals: vi.fn((value: string) => {
@@ -127,6 +128,33 @@ describe('ScanRepo: search text of a document', () => {
         expect(index).toContain('Invoice 42');
         expect(index).toContain('lnvoice p1');
         expect(index).not.toContain('p2');
+    });
+});
+
+describe('ScanRepo: the pictures of a document', () => {
+    const shown = async (limit: number, from?: 'start') =>
+        (await new ScanRepo().getDocStrip('d1', limit, from))!.items.map(i => new TextDecoder().decode(i.thumbBytes));
+
+    beforeEach(() => {
+        state.docs.clear();
+        state.pages.clear();
+        state.docs.set('d1', {id: 'd1', pageIds: ['p1', 'p2', 'p3'], updatedAt: 0});
+        for (const id of ['p1', 'p2', 'p3']) {
+            state.pages.set(id, {id, docId: 'd1', imagePath: `docs/d1/pages/${id}.jpg`, thumbPath: `docs/d1/thumbs/${id}.jpg`});
+        }
+    });
+
+    it('gives the first page as the cover in the library (Dec 2026: it was the last one)', async () => {
+        expect(await shown(1, 'start')).toEqual(['docs/d1/thumbs/p1.jpg']);
+    });
+
+    it('still gives the last pages to the scan strip', async () => {
+        expect(await shown(2)).toEqual(['docs/d1/thumbs/p2.jpg', 'docs/d1/thumbs/p3.jpg']);
+    });
+
+    it('skips a first page that is deleted with Undo pending', async () => {
+        (state.pages.get('p1') as any).deletedAt = 5;
+        expect(await shown(1, 'start')).toEqual(['docs/d1/thumbs/p2.jpg']);
     });
 });
 

@@ -47,14 +47,15 @@ export class ScanRepo {
         return doc;
     }
 
-    async getDocStrip(docId: string, limit = 16): Promise<DocStripInfo | null> {
+    /** The last `limit` pages of a document (the scan strip), or its first ones (the library cover). */
+    async getDocStrip(docId: string, limit = 16, from: 'end' | 'start' = 'end'): Promise<DocStripInfo | null> {
         const doc = await db.docs.get(docId);
         if (!doc) return null;
 
         // Pages deleted with Undo still pending are not shown or counted.
         const all = await db.pages.bulkGet(doc.pageIds);
         const visibleIds = doc.pageIds.filter((_, i) => all[i] && !all[i]!.deletedAt);
-        const ids = visibleIds.slice(-limit);
+        const ids = from === 'start' ? visibleIds.slice(0, limit) : visibleIds.slice(-limit);
         if (ids.length === 0) {
             return {id: doc.id, title: doc.title, pageCount: visibleIds.length, items: []};
         }

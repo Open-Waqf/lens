@@ -24,6 +24,7 @@ import {resetAllStorage} from '../services/reset-storage';
 import {showToast} from "../components/toast-notification";
 import {hasIndexLossRiskFlag, runStorageHealthProbe} from '../services/storage-health';
 import {i18n, t} from '../lib/i18n';
+import {db} from '../services/db';
 import type {ScanStage} from '../pages/scan/scan-session-state';
 
 type Route =
@@ -63,6 +64,8 @@ export class AppRoot extends LitElement {
     @state() private resetting = false;
     @state() private hasStorageRisk = false;
     @state() private hidePersistBanner = false;
+    // The warning about the browser deleting documents is only shown when there is one to lose.
+    @state() private hasDocs = false;
     @state() private scanStage: ScanStage = 'idle';
     @state() private hasPwaUpdate = false;
     @state() private hidePwaUpdateBanner = false;
@@ -118,6 +121,7 @@ export class AppRoot extends LitElement {
         this.hidePwaUpdateBanner = localStorage.getItem(PWA_UPDATE_BANNER_DISMISS_KEY) === '1';
         window.addEventListener('sahifah:pwa-update-available', this._onPwaUpdateAvailable as EventListener);
 
+        void this._checkHasDocs();
         void (async () => {
             try {
                 this.persist = await getPersistenceStatus();
@@ -234,9 +238,19 @@ export class AppRoot extends LitElement {
 
     private _onHash = () => {
         this.route = parseHash();
+        void this._checkHasDocs();
         if (this.route.name !== 'scan') this.scanStage = 'idle';
         this.updateSeoMeta();
     };
+
+    private async _checkHasDocs() {
+        if (Capacitor.isNativePlatform() || this.hasDocs) return;
+        try {
+            this.hasDocs = (await db.docs.count()) > 0;
+        } catch {
+            // The list could not be read: say nothing.
+        }
+    }
 
     private _onLocaleChanged = () => {
         this.updateSeoMeta();
@@ -402,7 +416,7 @@ export class AppRoot extends LitElement {
         if (Capacitor.isNativePlatform()) return null;
         if (this.hidePersistBanner) return null;
         const p = this.persist;
-        if (!p || !p.supported || p.persisted) return null;
+        if (!p || !p.supported || p.persisted || !this.hasDocs) return null;
         return html`
             <div class="mb-4 p-3 rounded-xl border border-amber-900 bg-amber-950/40 text-amber-100 flex items-start justify-between gap-3">
                 <div class="min-w-0">

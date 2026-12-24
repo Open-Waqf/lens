@@ -185,7 +185,7 @@ export class LibraryPage extends LitElement {
             if (this.thumbnails.has(doc.id)) continue;
 
             // Only load if not already loaded
-            const strip = await this.repo.getDocStrip(doc.id, 1);
+            const strip = await this.repo.getDocStrip(doc.id, 1, 'start'); // the cover is the first page
             if (strip?.items[0]) {
                 const bytes = strip.items[0].thumbBytes;
                 const blob = bytesToBlob(bytes, detectImageMime(bytes));

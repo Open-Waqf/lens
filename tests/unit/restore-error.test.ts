@@ -11,7 +11,7 @@ describe('mapRestoreError', () => {
     it('maps corruption errors to direct localized message', () => {
         const mapped = mapRestoreError(new Error('Vault file is corrupted or incomplete.'));
         expect(mapped.direct).toBe(true);
-        expect(mapped.message).toBe('Vault file is corrupted or incomplete.');
+        expect(mapped.message).toBe('This backup file is damaged or incomplete. Your library was not changed.');
     });
 
     it('maps unsupported version errors to direct localized message', () => {

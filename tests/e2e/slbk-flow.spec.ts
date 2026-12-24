@@ -91,7 +91,7 @@ test('SLBK restore rejects corrupted backup with specific error and no partial w
     // The damage is at the end of the file, so it is found only after the mode question.
     await page.getByRole('button', {name: 'Replace my library'}).click({timeout: 15000});
 
-    await expect(page.getByText('Vault file is corrupted or incomplete.')).toBeVisible({timeout: 10000});
+    await expect(page.getByText('This backup file is damaged or incomplete. Your library was not changed.')).toBeVisible({timeout: 10000});
 
     await page.goto('/#/library');
     await expect(page.getByText('Keep me')).toBeVisible({timeout: 10000});
