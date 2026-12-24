@@ -612,7 +612,9 @@ export class ScanPage extends LitElement {
         const wasAuto = this.autoLaunched;
         try {
             const limit = this.replacePageId ? 1 : 24;
-            const {scannedImages} = await DocumentScanner.scanDocument({pageLimit: limit});
+            // galleryImportAllowed: the scanner shows a button to pick a photo from the phone,
+            // and treats it like a scanned page (Dec 2026).
+            const {scannedImages} = await DocumentScanner.scanDocument({pageLimit: limit, galleryImportAllowed: true});
             if (scannedImages && scannedImages.length > 0) {
                 const files: File[] = [];
                 for (const uri of scannedImages) {
@@ -628,8 +630,11 @@ export class ScanPage extends LitElement {
             }
         } catch (e: any) {
             if (e?.message?.toLowerCase().includes('cancel') || e?.code === 'USER_CANCELLED') {
-                // Cancelled straight after "+": go back where the user came from.
-                if (this.autoLaunched && !this.session.hasPages) void this.exitScan();
+                // Closed straight after "Retake": back to the document.
+                // Closed straight after "+": stay on this screen, which offers "Start
+                // Scanner" and "Import a photo". Before Dec 2026 it went back to the library,
+                // and a new document could not start from a photo. Back still leaves.
+                if (this.autoLaunched && !this.session.hasPages && (this.session.isAppend || this.replacePageId)) void this.exitScan();
                 return;
             }
             // Google's scanner is not on this phone (no Google Play services) or failed:
@@ -1091,6 +1096,8 @@ export class ScanPage extends LitElement {
         const stage = this.session.stage;
         const primary = 'w-full py-4 rounded-2xl bg-emerald-700 hover:bg-emerald-600 active:bg-emerald-800 text-white font-bold text-lg shadow-lg shadow-emerald-900/20 transition-all active:scale-[0.98] min-h-[56px] disabled:opacity-50';
         const secondary = 'flex-1 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold min-h-[48px] disabled:opacity-50';
+        // "Import a photo" looks like a button (Dec 2026: as plain grey text it was not seen as one).
+        const importButton = 'w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold min-h-[48px] disabled:opacity-50';
 
         if (stage === 'edit') {
             const review = this.importReviewTotal > 0
@@ -1166,7 +1173,7 @@ export class ScanPage extends LitElement {
                                     ${this.session.isAppend ? t('scan.back_to_document') : t('scan.done')}
                                 </button>
                             </div>
-                            <button class="w-full py-3 text-slate-400 font-semibold hover:text-white transition-colors min-h-[44px]"
+                            <button class=${importButton}
                                     type="button" ?disabled=${this.busy} @click=${this.onImportClick}>
                                 ${t('scan.import_docs')}
                             </button>
@@ -1209,7 +1216,7 @@ export class ScanPage extends LitElement {
                                 ${this.caps.isCapacitor ? t('scan.start_scanner') : t('scan.open_camera')}
                             </button>
                         `}
-                        <button class="w-full py-3 text-slate-400 font-semibold hover:text-white transition-colors min-h-[44px]"
+                        <button class=${importButton}
                                 type="button" ?disabled=${this.busy} @click=${this.onImportClick}>
                             ${t('scan.import_docs')}
                         </button>

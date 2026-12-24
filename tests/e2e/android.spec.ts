@@ -26,6 +26,8 @@ test.describe('A. Android app (fake Android bridge) @phone', () => {
         await expect(page.getByTestId('btn-share-pdf')).toBeVisible();
         expect(await page.evaluate(() => (window as any).Capacitor.getPlatform())).toBe('android');
         expect((await nativeCalls(page, 'DocumentScanner')).map((c) => c.method)).toEqual(['scanDocument']);
+        // The scanner offers its own button to pick a photo from the phone.
+        expect((await nativeCalls(page, 'DocumentScanner'))[0].options.galleryImportAllowed).toBe(true);
         await expect(page.locator('page-editor')).toHaveCount(0);
         await expect(page.locator('[data-testid=scan-strip] img')).toHaveCount(2);
     });
@@ -39,12 +41,20 @@ test.describe('A. Android app (fake Android bridge) @phone', () => {
         expect(await nativeCalls(page, 'DocumentScanner')).toHaveLength(0);
     });
 
-    test('A.2 Cancelling the scanner right after "+" goes back to the library, with no error', async ({page}) => {
-        await fakeAndroid(page, {scan: []});
+    test('A.2 Closing the scanner right after "+" shows Start Scanner and Import a photo; Back goes to the library', async ({page}) => {
+        // Dec 2026: it went straight back to the library, so on Android a new document could
+        // not start from a photo (Import was only offered after a first scan).
+        await fakeAndroid(page, {scan: [], pick: [PAGE1]});
         await page.goto('/#/library');
         await page.locator('#MainScanBtn').click();
-        await expect(page).toHaveURL(/#\/library$/);
+        await expect(page.getByRole('button', {name: 'Start Scanner'})).toBeVisible();
         await expect(page.getByText(/failed/i)).toHaveCount(0);
+        expect(await nativeCalls(page, 'DocumentScanner')).toHaveLength(1); // not opened again by itself
+        await pressBack(page);
+        await expect(page).toHaveURL(/#\/library$/);
+        await page.locator('#MainScanBtn').click();
+        await page.getByRole('button', {name: 'Import a photo'}).click();
+        await expect(page.locator('page-editor')).toBeVisible({timeout: 30_000});
     });
 
     test('A.3 Saving a scan writes the page and its thumbnail into the app\'s own storage', async ({page}) => {

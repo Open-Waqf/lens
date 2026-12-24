@@ -31,7 +31,8 @@ gives each one its own title, description and canonical address (`updateSeoMeta`
 * **Quick Scan (Android):** "+" opens Google's document scanner (ML Kit, part of Google Play
   services). It finds the page edges and straightens the page. Lens saves the pages exactly as
   the scanner made them, with no extra processing, and shows them with one button: Share as
-  PDF. Scan another page, or Done. On a phone without Google Play services, "+" opens the
+  PDF. Scan another page, or Done. The scanner also has a button to pick a photo from the
+  phone. Closing the scanner without a page shows "Start Scanner" and "Import a photo". On a phone without Google Play services, "+" opens the
   phone's camera app instead and the photo goes to the editor.
 * **Import:** photos from the phone or the computer (PDF files cannot be imported yet). The editor finds the page edges;
   you can move the corners with a finger, rotate, and choose Original, Clean or Black & white.

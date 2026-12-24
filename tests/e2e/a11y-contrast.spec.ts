@@ -118,7 +118,7 @@ test('contrast baseline: library, scan, settings key text meets WCAG AA', async 
     await assertContrast(page, [
         {selector: '.text-2xl.font-bold.tracking-tight', minRatio: 4.5},
         {selector: 'button.w-full.py-4.bg-emerald-700', minRatio: 4.5},
-        {selector: 'button.w-full.py-3.text-slate-400', minRatio: 4.5},
+        {selector: 'button.w-full.py-3.bg-slate-800', minRatio: 4.5}, // Import a photo
     ]);
 
     await page.goto('/#/settings');
