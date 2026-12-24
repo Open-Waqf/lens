@@ -1,0 +1,7 @@
+• Restoring a large backup now works on the phone.
+• Share to Lens: share a photo from a chat or the gallery and pick Lens.
+• App Lock also opens with the phone's PIN, and keeps the page you were editing.
+• The Back button closes what is open before it leaves Lens.
+• A saved page stays sharp when you edit it again.
+• The library shows the first page of each document.
+• Clearer messages.
