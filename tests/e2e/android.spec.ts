@@ -479,4 +479,78 @@ test.describe('A. Android app (fake Android bridge) @phone', () => {
         expect(prompt.options.title).toBe('Unlock Lens');
     });
 
+    const PHOTO = 'tests/fixtures/photos/french-invoice.jpg';
+    const pageFiles = async (page: import('./support/test').Page) => (await nativeFiles(page)).filter((f) => /^DATA\/docs\/.+\/pages\//.test(f)).length;
+
+    test('A.38 Share to Lens: one photo shared from another app opens in the editor, saved only on Save', async ({page}) => {
+        await fakeAndroid(page, {share: [PHOTO]});
+        await page.goto('/#/library');
+        await expect(page.locator('page-editor')).toBeVisible({timeout: 30_000});
+        await expect(page).toHaveURL(/#\/scan/);
+        expect(await pageFiles(page)).toBe(0);
+        await expect(page.getByTestId('editor-loading')).toBeHidden({timeout: 30_000});
+        await page.getByRole('button', {name: 'Save Scan'}).click();
+        await expect.poll(() => pageFiles(page), {timeout: 30_000}).toBe(1);
+        // The share was taken once.
+        expect((await nativeCalls(page, 'ShareIn')).filter((c) => c.method === 'take')).toHaveLength(1);
+    });
+
+    test('A.39 Share to Lens: several photos shared while Lens is open become one document; a file that is no photo is named', async ({page}) => {
+        await fakeAndroid(page, {share: [PHOTO, 'package.json', PHOTO]});
+        await page.goto('/#/library');
+        // The share at start: also two photos and one file that is not a photo.
+        await expect(page.getByText('Lens can only open photos (JPEG, PNG, WebP).')).toBeVisible({timeout: 30_000});
+        await expect(page.locator('page-editor')).toContainText(/1 of 2|1\s*\/\s*2/, {timeout: 60_000});
+        expect(await pageFiles(page)).toBe(2);
+        const folders = new Set((await nativeFiles(page)).filter((f) => f.includes('/pages/')).map((f) => f.split('/')[2]));
+        expect(folders.size).toBe(1);
+    });
+
+    test('A.40 Share to Lens with App Lock: the photo is not read before the unlock', async ({page}) => {
+        await enableAppLock(page);
+        await fakeAndroid(page, {share: [PHOTO], biometric: {succeed: false}});
+        const reads: string[] = [];
+        page.on('request', (r) => { if (r.url().includes('shared-')) reads.push(r.url()); });
+        await page.goto('/#/library');
+        await expect(page.getByRole('button', {name: 'Unlock'})).toBeVisible();
+        await page.waitForTimeout(800);
+        expect(await nativeCalls(page, 'ShareIn')).toEqual([expect.objectContaining({method: 'addListener'})]);
+        expect(reads).toEqual([]);
+        await expect(page.locator('page-editor')).toHaveCount(0);
+        await page.evaluate(() => {
+            // From now on the fingerprint is accepted.
+            const cap = (window as any).Capacitor, orig = cap.nativePromise;
+            cap.nativePromise = (p: string, m: string, o: any) => (p === 'NativeBiometric' && m === 'verifyIdentity' ? Promise.resolve({}) : orig(p, m, o));
+        });
+        await page.getByRole('button', {name: 'Unlock'}).click();
+        await expect(page.locator('page-editor')).toBeVisible({timeout: 30_000});
+        expect(reads).toHaveLength(1);
+    });
+
+    test('A.41 Share to Lens with App Lock, Lens already open: it locks first, then opens the photo', async ({page}) => {
+        await enableAppLock(page);
+        await fakeAndroid(page, {share: [PHOTO]});
+        await page.goto('/#/library');
+        await expect(page.locator('page-editor')).toBeVisible({timeout: 30_000}); // the share at start
+        await expect(page.getByTestId('editor-loading')).toBeHidden({timeout: 30_000});
+        await page.getByRole('button', {name: 'Save Scan'}).click();
+        await expect(page.locator('page-editor')).toHaveCount(0, {timeout: 30_000});
+        const before = await unlocks(page);
+        await shareToLens(page);
+        await expect(page.locator('page-editor')).toBeVisible({timeout: 30_000});
+        expect(await unlocks(page)).toBe(before + 1);
+    });
+
+    test('A.42 Share to Lens: a page open in the editor is not thrown away for the shared photo', async ({page}) => {
+        await fakeAndroid(page, {share: [PHOTO]});
+        await page.goto('/#/library');
+        await expect(page.locator('page-editor')).toBeVisible({timeout: 30_000});
+        await expect(page.getByTestId('editor-loading')).toBeHidden({timeout: 30_000});
+        await shareToLens(page);
+        await expect(page.getByText('Save or close this page first, then share the photo again.')).toBeVisible();
+        await expect(page.locator('page-editor')).toBeVisible();
+        await page.getByRole('button', {name: 'Save Scan'}).click();
+        await expect.poll(() => pageFiles(page), {timeout: 30_000}).toBe(1);
+    });
 });
+

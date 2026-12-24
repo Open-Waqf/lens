@@ -18,6 +18,8 @@ import {AuthService} from '../services/auth-service';
 import {sweepTempFiles} from '../services/share';
 import {purgeDeleted} from '../services/pending-delete';
 import {listenToBackButton} from '../services/back-button';
+import {listenToShares, takeSharedPhotos} from '../services/share-in';
+import {setPendingImport} from '../services/pending-import';
 import {ScanRepo} from '../pages/scan/scan-repo';
 import {syncPrivacyScreen} from '../services/privacy-screen';
 import {resetAllStorage} from '../services/reset-storage';
@@ -72,6 +74,10 @@ export class AppRoot extends LitElement {
     private pwaApplyUpdate: (() => void) | null = null;
     private _wasOpen = false; // the app's screens were shown at least once since start
     private _backListener: {remove(): Promise<void>} | null = null;
+    private _shareListener: {remove(): Promise<void>} | null = null;
+    private _sharePending = false; // photos shared by another app wait to be opened
+    private _shareBusy = false;
+    private _shareAgain = false; // a share arrived while another was being opened
 
     connectedCallback(): void {
         super.connectedCallback();
@@ -108,6 +114,10 @@ export class AppRoot extends LitElement {
         });
 
         void listenToBackButton(() => this._isLocked).then((h) => this._backListener = h);
+        // Share to Lens: photos shared at start, or while Lens is running.
+        void listenToShares(this._onShared).then((h) => this._shareListener = h);
+        if (Capacitor.isNativePlatform()) this._onShared();
+
         window.addEventListener('hashchange', this._onHash);
         window.addEventListener('sahifah-locale-changed', this._onLocaleChanged as EventListener);
         window.addEventListener('error', this._onGlobalError);
@@ -217,6 +227,7 @@ export class AppRoot extends LitElement {
 
     disconnectedCallback(): void {
         void this._backListener?.remove();
+        void this._shareListener?.remove();
         window.removeEventListener('hashchange', this._onHash);
         window.removeEventListener('sahifah-locale-changed', this._onLocaleChanged as EventListener);
         window.removeEventListener('error', this._onGlobalError);
@@ -242,6 +253,54 @@ export class AppRoot extends LitElement {
         if (this.route.name !== 'scan') this.scanStage = 'idle';
         this.updateSeoMeta();
     };
+
+    protected updated(changed: Map<string, unknown>) {
+        // Unlocked: photos shared while Lens was locked can open now.
+        if (changed.has('_isLocked') && !this._isLocked) void this._openShared();
+    }
+
+    private _onShared = () => {
+        this._sharePending = true;
+        if (this._shareBusy) this._shareAgain = true;
+        void this._openShared();
+    };
+
+    /**
+     * Share to Lens. Photos another app shared open as a new scan, but never before the
+     * unlock when App Lock is on: until then only their addresses are held.
+     */
+    private async _openShared() {
+        if (!this._sharePending || this._shareBusy || this._isLocked) return;
+        this._shareBusy = true;
+        try {
+            // The lock of a return to the app is set a moment after the share arrives:
+            // ask the lock itself, not the screen.
+            if (!(await AuthService.isAuthenticated())) return;
+            this._sharePending = false;
+            const shared = await takeSharedPhotos();
+            if (!shared) return;
+            if (this.querySelector('page-editor')) {
+                // A page is open in the editor: it is not thrown away for the shared photo.
+                showToast(t('share_in.finish_first'), 'info', 6000);
+                return;
+            }
+            if (shared.refused > 0) showToast(t('share_in.photos_only'), 'error', 6000);
+            else if (shared.unread > 0 && shared.files.length === 0) showToast(t('share_in.unreadable'), 'error', 6000);
+            if (shared.files.length === 0) return;
+            setPendingImport(shared.files, shared.unread);
+            const scan = this.querySelector('scan-page') as (HTMLElement & {openPending(): Promise<void>}) | null;
+            if (scan) await scan.openPending();
+            else location.hash = '#/scan?new=1';
+        } catch (e) {
+            console.warn('Shared photos could not be opened', e);
+        } finally {
+            this._shareBusy = false;
+            if (this._shareAgain) {
+                this._shareAgain = false;
+                void this._openShared();
+            }
+        }
+    }
 
     private async _checkHasDocs() {
         if (Capacitor.isNativePlatform() || this.hasDocs) return;
