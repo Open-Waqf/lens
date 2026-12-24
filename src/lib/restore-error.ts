@@ -2,6 +2,7 @@ import {ERR_CORRUPTED_VAULT, ERR_INCORRECT_PASSWORD, ERR_UNSUPPORTED_VAULT_VERSI
 import {t} from './i18n';
 import {toUserErrorMessage} from './user-error';
 import {IncompleteBackupError, InvalidBackupError} from '../services/restore-stream';
+import {FileReadError} from '../services/picked-file';
 
 const LEGACY_INCORRECT_PASSWORD = 'Incorrect password';
 const LEGACY_CORRUPTED_VAULT = 'Vault file is corrupted or incomplete';
@@ -20,6 +21,10 @@ export function mapRestoreError(error: unknown): { direct: boolean; message: str
 
     if (raw === ERR_UNSUPPORTED_VAULT_VERSION || raw === LEGACY_UNSUPPORTED_VAULT_VERSION) {
         return {direct: true, message: t('settings.restore_unsupported_version')};
+    }
+
+    if (error instanceof FileReadError) {
+        return {direct: true, message: t('settings.restore_file_unreadable')};
     }
 
     if (error instanceof InvalidBackupError) {

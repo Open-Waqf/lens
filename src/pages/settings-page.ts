@@ -29,7 +29,7 @@ import {hasIndexLossRiskFlag, runStorageHealthProbe} from '../services/storage-h
 import {rebuildLibraryIndexFromFiles} from '../services/rebuild-index';
 import {type BackupMetadata, IncompleteBackupError, InvalidBackupError, restoreFromZipStream} from '../services/restore-stream';
 import {getPersistenceStatus, type PersistenceStatus} from '../services/storage-persistence';
-import {pickedFileToBlob} from '../services/picked-file';
+import {peekStream, pickedFileStream} from '../services/picked-file';
 import {syncPrivacyScreen} from '../services/privacy-screen';
 import type {DocRecord, PageRecord} from '../domain/types';
 
@@ -496,17 +496,13 @@ export class SettingsPage extends LitElement {
                 const result = await FilePicker.pickFiles({
                     limit: 1,
                     types: ['application/zip', 'application/octet-stream', '.slbk', '.zip'],
-                    readData: true
+                    // Only the file's address: it is read piece by piece (see picked-file.ts).
+                    readData: false
                 });
 
                 if (result.files.length > 0) {
                     const f = result.files[0];
-                    const blob = await pickedFileToBlob(f);
-                    if (!blob) {
-                        this.err = t('settings.restore_select_valid_file');
-                        return;
-                    }
-                    await this.importBackup(blob);
+                    await this.importBackup({open: () => pickedFileStream(f)});
                 }
             } catch (e: any) {
                 if (e?.message?.toLowerCase().includes('cancel') || e?.code === 'USER_CANCELLED') {
@@ -528,7 +524,8 @@ export class SettingsPage extends LitElement {
         input.click();
     }
 
-    private async importBackup(file: Blob): Promise<void> {
+    /** `file`: a Blob (the web, tests), or something that opens the picked file as a stream (Android). */
+    private async importBackup(file: Blob | {open(): Promise<ReadableStream<Uint8Array>>}): Promise<void> {
         this.busy = true;
         this.msg = null;
         this.err = null;
@@ -550,15 +547,18 @@ export class SettingsPage extends LitElement {
             this.msg = t('settings.decrypting_stream');
             this.requestUpdate();
 
+            let stream = file instanceof Blob ? file.stream() : await file.open();
             if (!password) {
-                const head = new Uint8Array(await file.slice(0, magicLength).arrayBuffer());
-                if (new TextDecoder().decode(head) === 'SLBK') {
+                const peeked = await peekStream(stream, magicLength);
+                stream = peeked.stream;
+                if (new TextDecoder().decode(peeked.head) === 'SLBK') {
+                    void stream.cancel();
                     throw new Error(t('settings.restore_password_required'));
                 }
             }
             // Encrypted: decrypt chunk by chunk. Plain zip: read as it is. Either way the
             // backup is unpacked as it streams, never held whole (see restore-stream.ts).
-            await this.restoreFromStream(password ? decryptStream(file.stream(), password) : file.stream());
+            await this.restoreFromStream(password ? decryptStream(stream, password) : stream);
 
             this.msg = t('settings.restore_complete');
 

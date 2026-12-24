@@ -39,7 +39,7 @@ import {bytesToBlob as toBlob} from '../lib/bytes';
 
 import {detectImageMime} from '../lib/image/mime';
 import {resolveScanQualityPlan} from '../lib/image/quality';
-import {pickedFileToBlob} from '../services/picked-file';
+import {FileReadError, pickedFileToBlob} from '../services/picked-file';
 import {pageFileBase, safeFileName} from '../lib/file-name';
 import {deleteWithUndo, LIBRARY_CHANGED} from '../services/pending-delete';
 import {takePhotoWithCameraApp} from '../services/camera-capture';
@@ -713,24 +713,31 @@ export class ScanPage extends LitElement {
                 const result = await FilePicker.pickFiles({
                     limit: opts.multiple ? 0 : 1,
                     types: ['image/jpeg', 'image/png', 'image/webp'], // no PDF: nothing here can open one (Nov 2026)
-                    readData: true
+                    // Only the addresses: each photo is read on its own (see picked-file.ts).
+                    // Asking for the data loaded every chosen photo at once on the Android side.
+                    readData: false
                 });
 
                 if (result.files.length === 0) return;
 
                 const files: File[] = [];
+                let unread = 0;
                 for (const f of result.files) {
-                    const blob = await pickedFileToBlob(f);
-                    if (!blob) continue;
-                    files.push(new File([blob], f.name, {type: f.mimeType || blob.type || 'application/octet-stream'}));
+                    try {
+                        const blob = await pickedFileToBlob(f);
+                        files.push(new File([blob], f.name, {type: f.mimeType || blob.type || 'application/octet-stream'}));
+                    } catch (e) {
+                        if (!(e instanceof FileReadError)) throw e;
+                        unread++;
+                    }
                 }
 
                 if (files.length === 0) {
                     this.error = t('scan.import_unavailable');
                     return;
                 }
-                if (files.length === 1) await this.openNewBlobInEditor(files[0]);
-                else await this.batchImport(files);
+                if (files.length === 1 && unread === 0) await this.openNewBlobInEditor(files[0]);
+                else await this.batchImport(files, 'file', unread);
             } catch (e: any) {
                 // Graceful cancel handling
                 if (e?.message?.toLowerCase().includes('cancel') || e?.code === 'USER_CANCELLED') {

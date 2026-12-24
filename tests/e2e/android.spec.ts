@@ -313,4 +313,42 @@ test.describe('A. Android app (fake Android bridge) @phone', () => {
         await expect(page.getByText('Your list of documents is missing')).toBeVisible({timeout: 10_000});
     });
 
+    test('A.31 Restore reads the picked backup by its address, never whole through the picker', async ({page}) => {
+        // Dec 2026: with readData the picker loaded the whole file on the Android side, and a
+        // backup of 54 MB failed with no message (seen on a phone).
+        await fakeAndroid(page, {pick: ['tests/fixtures/backups/lens-0.5.0-2026-11.slbk']});
+        await page.goto('/#/settings');
+        await page.getByRole('button', {name: /Restore Backup/}).click();
+        await page.getByPlaceholder('Password', {exact: true}).fill('fixture-2026-11');
+        await page.getByRole('button', {name: 'Restore', exact: true}).click();
+        await page.getByRole('button', {name: 'Replace my library'}).click({timeout: 30_000});
+        await expect(page.getByText('Restore complete', {exact: false})).toBeVisible({timeout: 30_000});
+        const picks = await nativeCalls(page, 'FilePicker');
+        expect(picks).toHaveLength(1);
+        expect(picks[0].options.readData).toBe(false);
+        expect((await nativeFiles(page)).filter((f) => /^DATA\/docs\/.+\/pages\//.test(f))).toHaveLength(2);
+    });
+
+    test('A.32 A picked backup that cannot be read says so, and the library is not changed', async ({page}) => {
+        const file = 'tests/fixtures/backups/lens-0.5.0-2026-11.slbk';
+        await fakeAndroid(page, {scan: [PAGE1], pick: [file], pickUnreadable: [file]});
+        await scanOnePage(page);
+        await page.goto('/#/settings');
+        await page.getByRole('button', {name: /Restore Backup/}).click();
+        await page.getByPlaceholder('Password', {exact: true}).fill('fixture-2026-11');
+        await page.getByRole('button', {name: 'Restore', exact: true}).click();
+        await expect(page.getByText('Lens could not read this file', {exact: false})).toBeVisible({timeout: 15_000});
+        expect((await nativeFiles(page)).filter((f) => /^DATA\/docs\/.+\/pages\//.test(f))).toHaveLength(1);
+    });
+
+    test('A.33 Import reads each photo by its address; one that cannot be read does not stop the others', async ({page}) => {
+        const good = 'tests/fixtures/photos/french-invoice.jpg', gone = 'tests/fixtures/photos/arabic-clean.jpg';
+        await fakeAndroid(page, {pick: [good, gone, good], pickUnreadable: [gone]});
+        await page.goto('/#/scan?new=1');
+        await page.getByRole('button', {name: 'Import a photo'}).click();
+        await expect(page.locator('page-editor')).toContainText(/1 of 2|1\s*\/\s*2/, {timeout: 60_000});
+        expect((await nativeCalls(page, 'FilePicker'))[0].options.readData).toBe(false);
+        expect((await nativeFiles(page)).filter((f) => /^DATA\/docs\/.+\/pages\//.test(f))).toHaveLength(2);
+    });
+
 });
