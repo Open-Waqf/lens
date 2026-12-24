@@ -313,6 +313,71 @@ test.describe('A. Android app (fake Android bridge) @phone', () => {
         await expect(page.getByText('Your list of documents is missing')).toBeVisible({timeout: 10_000});
     });
 
+    test('A.28 Back closes the open layer, then goes to the library, then leaves the app', async ({page}) => {
+        const left = async () => (await nativeCalls(page, 'App')).filter((c) => c.method === 'minimizeApp').length;
+        await fakeAndroid(page, {scan: [PAGE1]});
+        await page.goto('/#/library');
+        await page.locator('#MainScanBtn').click();
+        await page.getByTestId('btn-done').click();
+        await expect(page).toHaveURL(/#\/doc\//);
+
+        await page.getByRole('button', {name: 'Open page 1'}).first().click();
+        await expect(page.getByRole('button', {name: 'Close viewer'})).toBeVisible();
+        await pressBack(page);
+        await expect(page.getByRole('button', {name: 'Close viewer'})).toHaveCount(0);
+        await expect(page).toHaveURL(/#\/doc\//);
+
+        await page.getByTestId('btn-more').click();
+        await page.getByTestId('btn-folder').click(); // a question on top
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await pressBack(page);
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(page).toHaveURL(/#\/doc\//);
+
+        await pressBack(page);
+        await expect(page).toHaveURL(/#\/library$/);
+        expect(await left()).toBe(0);
+        // From the library Back leaves the app: never the scan screen, never the scanner again.
+        await pressBack(page);
+        await expect.poll(left).toBe(1);
+        await expect(page).toHaveURL(/#\/library$/);
+        expect(await nativeCalls(page, 'DocumentScanner')).toHaveLength(1);
+    });
+
+    test('A.29 Back in the editor of a saved page: leaves crop mode, then asks before dropping a change', async ({page}) => {
+        await fakeAndroid(page, {scan: [PAGE1]});
+        await scanOnePage(page);
+        await page.getByTestId('btn-done').click();
+        await page.getByRole('button', {name: 'Open page 1'}).first().click();
+        await page.getByRole('button', {name: 'Edit page'}).click();
+        await expect(page.locator('page-editor')).toBeVisible();
+        await expect(page.getByTestId('editor-loading')).toBeHidden({timeout: 30_000});
+        await page.getByRole('button', {name: 'Crop'}).click();
+        await expect(page.getByTestId('corner-handle-0')).toBeVisible();
+        await pressBack(page);
+        await expect(page.getByTestId('corner-handle-0')).toHaveCount(0);
+        await page.evaluate(() => (document.querySelector('page-editor') as any).rotate90());
+        await pressBack(page);
+        await expect(page.getByText('Discard edits?')).toBeVisible();
+        await pressBack(page); // closes the question, keeps the edit
+        await expect(page.getByText('Discard edits?')).toHaveCount(0);
+        await expect(page.locator('page-editor')).toBeVisible();
+        await pressBack(page);
+        await page.getByRole('button', {name: 'Discard', exact: true}).click();
+        await expect(page.locator('page-editor')).toHaveCount(0);
+        await expect(page).toHaveURL(/#\/doc\//);
+    });
+
+    test('A.30 On the lock screen, Back leaves the app and touches nothing behind it', async ({page}) => {
+        await enableAppLock(page);
+        await fakeAndroid(page, {biometric: {succeed: false}});
+        await page.goto('/#/settings');
+        await expect(page.getByRole('button', {name: 'Unlock'})).toBeVisible();
+        await pressBack(page);
+        await expect.poll(async () => (await nativeCalls(page, 'App')).filter((c) => c.method === 'minimizeApp').length).toBe(1);
+        await expect(page).toHaveURL(/#\/settings$/);
+    });
+
     test('A.31 Restore reads the picked backup by its address, never whole through the picker', async ({page}) => {
         // Dec 2026: with readData the picker loaded the whole file on the Android side, and a
         // backup of 54 MB failed with no message (seen on a phone).

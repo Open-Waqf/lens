@@ -1,6 +1,7 @@
 import {html, LitElement} from 'lit';
 import {customElement, property, query} from 'lit/decorators.js';
 import {t} from '../lib/i18n';
+import {onBack} from '../services/back-button';
 
 @customElement('confirm-modal')
 export class ConfirmModal extends LitElement {
@@ -74,9 +75,14 @@ export class ConfirmModal extends LitElement {
             setTimeout(() => this.inputEl?.focus(), 50);
         }
 
+        const removeBackHandler = onBack(() => {
+            this.onCancel();
+            return true;
+        });
         return new Promise((res) => {
             this.resolve = (val) => {
                 this.open = false;
+                removeBackHandler();
                 setTimeout(() => this.remove(), 200); // Cleanup DOM
                 res(val);
             };

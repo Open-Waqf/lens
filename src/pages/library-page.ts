@@ -17,6 +17,7 @@ import {i18n, t} from '../lib/i18n';
 import {PLAY_URL, showPlayLink} from '../services/play-link';
 import {pruneSeenDocs} from '../services/seen-docs';
 import {deleteWithUndo, LIBRARY_CHANGED} from '../services/pending-delete';
+import {onBack} from '../services/back-button';
 
 // Trimmed in Nov 2026 to what most people use: one list view, folders, search. Tags, notes
 // and merging documents are no longer shown or edited. Their stored values stay in the
@@ -63,8 +64,21 @@ export class LibraryPage extends LitElement {
 
     private _onLibraryChanged = () => void this.loadDocs();
 
+    private removeBackHandler: (() => void) | null = null;
+
+    private closeLayer = (): boolean => {
+        if (this.selectionMode) this.toggleSelectionMode();
+        else if (this.query) {
+            this.query = '';
+            this.visibleLimit = 20;
+            this.applyFilters();
+        } else return false;
+        return true;
+    };
+
     async connectedCallback() {
         super.connectedCallback();
+        this.removeBackHandler = onBack(this.closeLayer);
         ocrQueue.addEventListener('change', this._onOcrChange);
         window.addEventListener(LIBRARY_CHANGED, this._onLibraryChanged);
         this.ocrActiveCount = ocrQueue.activeCount;
@@ -85,6 +99,7 @@ export class LibraryPage extends LitElement {
 
     disconnectedCallback() {
         super.disconnectedCallback();
+        this.removeBackHandler?.();
         for (const url of this.thumbnails.values()) URL.revokeObjectURL(url);
         ocrQueue.removeEventListener('change', this._onOcrChange);
         window.removeEventListener(LIBRARY_CHANGED, this._onLibraryChanged);

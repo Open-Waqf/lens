@@ -86,7 +86,7 @@ vi.mock('../../src/pages/scan/scan-repo', () => {
 });
 
 vi.mock('../../src/services/pending-import', () => ({
-    takePendingImport: () => []
+    takePendingImport: () => null
 }));
 
 vi.mock('../../src/services/share', () => ({

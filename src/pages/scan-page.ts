@@ -1,7 +1,7 @@
 import {html, LitElement} from 'lit';
 import {customElement, query, state} from 'lit/decorators.js';
 import {keyed} from 'lit/directives/keyed.js';
-import {Capacitor, type PluginListenerHandle} from '@capacitor/core';
+import {Capacitor} from '@capacitor/core';
 import {FilePicker} from '@capawesome/capacitor-file-picker';
 import {DocumentScanner} from '@capacitor-mlkit/document-scanner';
 import {Haptics, ImpactStyle} from '@capacitor/haptics';
@@ -26,7 +26,7 @@ import {ScanSessionState, MAX_PAGES_PER_BATCH, type ScanStage} from './scan/scan
 import {ScanRepo} from './scan/scan-repo';
 import {ocrQueue} from '../services/ocr-queue';
 import {AuthService} from "../services/auth-service";
-import {App} from "@capacitor/app";
+import {onBack} from '../services/back-button';
 import {i18n, t} from '../lib/i18n';
 import {showToast} from '../components/toast-notification';
 import {toUserErrorMessage} from '../lib/user-error';
@@ -114,37 +114,43 @@ export class ScanPage extends LitElement {
     private detectLoopToken = 0;
     private lastAnnouncedStage: ScanStage | null = null;
     private autoCaptureSettleTimer: number | null = null;
-    private appBackListener: PluginListenerHandle | null = null;
+    private removeBackHandler: (() => void) | null = null;
+
+    /** Back: from the camera or the scan result, leave the same way as the X (the editor handles its own). */
+    private closeLayer = (): boolean => {
+        if (this.session.stage === 'edit') return false;
+        void this.exitScan();
+        return true;
+    };
 
     async connectedCallback(): Promise<void> {
         super.connectedCallback();
+        this.removeBackHandler = onBack(this.closeLayer);
         window.addEventListener('hashchange', this.onHashChange);
 
-        const pending = takePendingImport();
-        await this.loadMode(!!pending?.length);
-
-        if (pending?.length) {
-            this.clearAppendKey();
-            this.session.resetAll();
-            this.docTitle = null;
-
-            if (pending.length === 1) await this.openNewBlobInEditor(pending[0]);
-            else await this.batchImport(pending);
-        }
+        await this.openPending();
         ocrQueue.addEventListener('change', this.onOcrQueueChange);
         window.addEventListener(LIBRARY_CHANGED, this.onLibraryChanged);
 
-        if (Capacitor.isNativePlatform()) {
-            void App.addListener('backButton', () => {
-                if (this.session.stage === 'edit') {
-                    void this.onEditorCancel();
-                } else if (this.session.stage === 'camera') {
-                    void this.exitScan();
-                } else if (location.hash !== '#/library') {
-                    location.hash = '#/library';
-                }
-            }).then(h => this.appBackListener = h);
-        }
+    }
+
+    /**
+     * Open the photos handed over from outside this screen ("Share to Lens") as a new
+     * document: one photo in the editor, several like an import. Also called by app-root
+     * when this screen is already showing.
+     */
+    async openPending(): Promise<void> {
+        const pending = takePendingImport();
+        const files = pending?.files ?? [];
+        await this.loadMode(files.length > 0);
+        if (!pending || files.length === 0) return;
+
+        this.clearAppendKey();
+        this.session.resetAll();
+        this.docTitle = null;
+
+        if (files.length === 1 && !pending.unread) await this.openNewBlobInEditor(files[0]);
+        else await this.batchImport(files, 'file', pending.unread);
     }
 
     /** Remove a page from the document being built, with Undo in a toast. */
@@ -173,6 +179,7 @@ export class ScanPage extends LitElement {
 
     disconnectedCallback(): void {
         window.removeEventListener('hashchange', this.onHashChange);
+        this.removeBackHandler?.();
         if (this.session.isAppend) this.clearAppendKey();
         localStorage.removeItem(REPLACE_PAGE_KEY);
 
@@ -182,8 +189,6 @@ export class ScanPage extends LitElement {
         this.clearImportReview();
         ocrQueue.removeEventListener('change', this.onOcrQueueChange);
         window.removeEventListener(LIBRARY_CHANGED, this.onLibraryChanged);
-        void this.appBackListener?.remove();
-        this.appBackListener = null;
         this.dispatchStageChange('idle');
         super.disconnectedCallback();
     }

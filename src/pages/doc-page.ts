@@ -11,7 +11,7 @@ import {ScanRepo} from './scan/scan-repo';
 
 
 import '../components/page-editor';
-import type {PageEditorSaveDetail} from '../components/page-editor';
+import type {PageEditor, PageEditorSaveDetail} from '../components/page-editor';
 import type {PageEditorShareDetail} from '../components/page-editor';
 import type {DocRecord, PageRecord} from '../domain/types';
 import {haptics} from '../services/haptics';
@@ -27,6 +27,7 @@ import {getTextDirection} from '../lib/text-direction';
 import {pageText} from '../lib/ocr-text';
 import {pageFileBase, safeFileName as safeName} from '../lib/file-name';
 import {deleteWithUndo, LIBRARY_CHANGED} from '../services/pending-delete';
+import {onBack} from '../services/back-button';
 import {ConfirmModal} from '../components/confirm-modal';
 import {ocrQueue} from '../services/ocr-queue';
 import {openInSigner, signerAvailable} from '../services/signer-handoff';
@@ -85,6 +86,7 @@ export class DocPage extends LitElement {
 
     async connectedCallback(): Promise<void> {
         super.connectedCallback();
+        this.removeBackHandler = onBack(this.closeLayer);
         window.addEventListener(LIBRARY_CHANGED, this.onChanged);
         ocrQueue.addEventListener('change', this.onChanged);
         void signerAvailable().then((yes) => this.signerInstalled = yes);
@@ -95,11 +97,46 @@ export class DocPage extends LitElement {
     private onChanged = () => void this.load();
 
     disconnectedCallback(): void {
+        this.removeBackHandler?.();
         window.removeEventListener(LIBRARY_CHANGED, this.onChanged);
         ocrQueue.removeEventListener('change', this.onChanged);
         this.revokeUrls();
         super.disconnectedCallback();
     }
+
+    private removeBackHandler: (() => void) | null = null;
+
+    /** Back: close what is open on this screen first (the editor and questions close themselves). */
+    private closeLayer = (): boolean => {
+        if (this._exportAbort) this._exportAbort.abort();
+        else if (this.showMore) this.showMore = false;
+        else if (this.viewerOpen) this.viewerOpen = false;
+        else if (this.editingCorrectedText) void this.leaveTextEditing();
+        else return false;
+        return true;
+    };
+
+    private askDiscard(): Promise<boolean> {
+        return ConfirmModal.ask({
+            title: t('scan.discard_edits'),
+            description: t('scan.discard_body'),
+            confirm: t('common.discard'),
+            destructive: true,
+        });
+    }
+
+    private async leaveTextEditing(): Promise<void> {
+        const changed = this.correctedTextDraft.trim() !== this.getExtractedTextContent().trim();
+        if (changed && !(await this.askDiscard())) return;
+        this.editingCorrectedText = false;
+    }
+
+    private onEditorCancel = async (ev: Event): Promise<void> => {
+        const editor = ev.target as PageEditor;
+        if (editor.hasChanges && !(await this.askDiscard())) return;
+        this.editingPage = null;
+        this.editingBlob = null;
+    };
 
     private async exportSingleImage(pageId: string): Promise<void> {
         if (!this.doc) return;
@@ -639,10 +676,7 @@ export class DocPage extends LitElement {
                         ?disableAutoDetect=${true}
                         @page-editor-save=${this.onEditorSave}
                         @page-editor-share=${this.onEditorShare}
-                        @page-editor-cancel=${() => {
-                            this.editingPage = null;
-                            this.editingBlob = null;
-                        }}
+                        @page-editor-cancel=${this.onEditorCancel}
                 ></page-editor>
             `;
         }

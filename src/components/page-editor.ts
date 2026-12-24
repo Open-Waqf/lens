@@ -9,6 +9,7 @@ import {resolveScanQualityPlan} from '../lib/image/quality';
 import {haptics} from '../services/haptics';
 import {ImpactStyle} from "@capacitor/haptics";
 import {i18n, t} from '../lib/i18n';
+import {onBack} from '../services/back-button';
 import {Icons} from './icons';
 
 export type PageEditorSaveDetail = {
@@ -47,6 +48,23 @@ export class PageEditor extends LitElement {
         this.classList.add('fixed', 'inset-0', 'z-40', 'flex', 'flex-col', 'bg-black', 'text-slate-100');
         this.style.paddingTop = 'env(safe-area-inset-top)';
         this.style.paddingBottom = 'env(safe-area-inset-bottom)';
+        this.removeBackHandler = onBack(this.closeLayer);
+    }
+
+    private removeBackHandler: (() => void) | null = null;
+
+    /** Back: close the share sheet, leave crop mode (the crop stays), then ask to leave. */
+    private closeLayer = (): boolean => {
+        if (this.busy) return true; // saving: wait
+        if (this.showShareSheet) this.showShareSheet = false;
+        else if (this.cropMode) this.cropMode = false;
+        else this.onCancel();
+        return true;
+    };
+
+    /** The user changed something (crop, filter, rotation) that was not saved yet. */
+    get hasChanges(): boolean {
+        return this.history.length > 0;
     }
 
     // Shown above the image while several imported pages are reviewed one by one ("2/5").
@@ -168,6 +186,7 @@ export class PageEditor extends LitElement {
     }
 
     disconnectedCallback(): void {
+        this.removeBackHandler?.();
         window.removeEventListener('pointermove', this.onPointerMove);
         window.removeEventListener('pointerup', this.onPointerUp);
         window.removeEventListener('pointercancel', this.onPointerUp);

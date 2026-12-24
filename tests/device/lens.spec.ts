@@ -111,6 +111,26 @@ test('P.7 A finger drags a crop corner, and the corner follows', async ({app: {p
     expect(quadAfter.x - quadBefore.x, 'the corner moved right').toBeGreaterThan(50);
     expect(quadAfter.y - quadBefore.y, 'the corner moved down').toBeGreaterThan(50);
 });
+
+test('P.8 The phone\'s Back button closes the page viewer, goes to the library, then leaves Lens', async ({app: {page}}) => {
+    await importPhoto(page, path.join(PHOTOS, 'french-invoice.jpg'));
+    await page.getByRole('button', {name: 'Save Scan'}).click();
+    await expect(page.locator('page-editor')).toBeHidden({timeout: 30_000});
+    await page.getByTestId('btn-done').click();
+    await page.getByRole('button', {name: 'Open page 1'}).first().click();
+    const viewer = page.getByRole('button', {name: 'Close viewer'});
+    await expect(viewer).toBeVisible();
+    pressPhoneBack();
+    await expect(viewer).toHaveCount(0);
+    expect(await page.evaluate(() => location.hash)).toContain('#/doc/');
+    pressPhoneBack();
+    await expect(page.getByRole('heading', {name: 'Library'})).toBeVisible();
+    expect(topActivity()).toContain(APP_ID);
+    // Before Dec 2026: library, scan screen, library, scan screen, without end.
+    pressPhoneBack();
+    await expect.poll(topActivity, {timeout: 10_000}).not.toContain(APP_ID);
+});
+
 test('P.9 Deleting the only document leaves no folder behind and no "metadata loss" banner', async ({app: {page}}) => {
     await importPhoto(page, path.join(PHOTOS, 'french-invoice.jpg'));
     await page.getByRole('button', {name: 'Save Scan'}).click();

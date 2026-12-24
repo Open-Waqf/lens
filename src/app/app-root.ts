@@ -17,6 +17,7 @@ import {garbageCollectOpfsDocs} from '../services/opfs-gc';
 import {AuthService} from '../services/auth-service';
 import {sweepTempFiles} from '../services/share';
 import {purgeDeleted} from '../services/pending-delete';
+import {listenToBackButton} from '../services/back-button';
 import {ScanRepo} from '../pages/scan/scan-repo';
 import {syncPrivacyScreen} from '../services/privacy-screen';
 import {resetAllStorage} from '../services/reset-storage';
@@ -67,6 +68,7 @@ export class AppRoot extends LitElement {
     @state() private hidePwaUpdateBanner = false;
     private pwaApplyUpdate: (() => void) | null = null;
     private _wasOpen = false; // the app's screens were shown at least once since start
+    private _backListener: {remove(): Promise<void>} | null = null;
 
     connectedCallback(): void {
         super.connectedCallback();
@@ -102,6 +104,7 @@ export class AppRoot extends LitElement {
             }
         });
 
+        void listenToBackButton(() => this._isLocked).then((h) => this._backListener = h);
         window.addEventListener('hashchange', this._onHash);
         window.addEventListener('sahifah-locale-changed', this._onLocaleChanged as EventListener);
         window.addEventListener('error', this._onGlobalError);
@@ -209,6 +212,7 @@ export class AppRoot extends LitElement {
     }
 
     disconnectedCallback(): void {
+        void this._backListener?.remove();
         window.removeEventListener('hashchange', this._onHash);
         window.removeEventListener('sahifah-locale-changed', this._onLocaleChanged as EventListener);
         window.removeEventListener('error', this._onGlobalError);
