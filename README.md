@@ -35,6 +35,12 @@ gives each one its own title, description and canonical address (`updateSeoMeta`
   phone's camera app instead and the photo goes to the editor.
 * **Import:** photos from the phone or the computer (PDF files cannot be imported yet). The editor finds the page edges;
   you can move the corners with a finger, rotate, and choose Original, Clean or Black & white.
+  A photo that cannot be opened is skipped and counted; the others are still added.
+* **Share to Lens (Android):** in a chat or the gallery, share one or several photos and pick
+  Lens. One photo opens in the editor; several are added like an import. With App Lock on,
+  Lens asks for the unlock first and reads the photo only after it.
+* **Edit a saved page** again (crop, rotate, filter): the page keeps its size and is not
+  sharpened a second time.
 * **Camera (web):** in the browser, a live camera view with edge detection.
 
 ### Read
@@ -50,9 +56,14 @@ gives each one its own title, description and canonical address (`updateSeoMeta`
 * **Folders**, and delete with **Undo** (five seconds).
 * **Encrypted backup (`.slbk`):** one file, encrypted with your password (PBKDF2-SHA-256,
   600,000 rounds, then AES-256-GCM). It is written and restored as a stream, so a large
-  library restores on an old phone. Restore can merge into or replace the library.
-* **App Lock (Android):** fingerprint or face through Android's own prompt. With App Lock on,
-  the app is hidden in Recents and screenshots are blocked.
+  library restores on an old phone (a 408 MB backup of 150 pages restored in about a minute
+  on a mid-range phone, December 2026). Restore can merge into or replace the library. A
+  file that is damaged or cannot be read is refused with a clear message, and the library is
+  not changed.
+* **App Lock (Android):** fingerprint, face or the phone's own PIN, pattern or password,
+  through Android's own prompt. With App Lock on, the app is hidden in Recents and screenshots
+  are blocked. A page being edited is still there after the unlock.
+* **Back (Android):** closes what is open, then goes to the library, then leaves the app.
 * **No copies you did not make:** Android cloud backup and phone-to-phone transfer are off.
 * **Erase everything** from Settings, in two taps.
 
@@ -81,7 +92,8 @@ gives each one its own title, description and canonical address (`updateSeoMeta`
 * **Backup:** Web Crypto, streamed with fflate. Format: [VAULT_SPEC.md](VAULT_SPEC.md).
   `node scripts/slbk-verify.mjs <file.slbk>` inspects a backup without decrypting it.
 * **Native (Capacitor 8, Android):** ML Kit document scanner, biometric prompt, files, the
-  system share sheet, a privacy-screen plugin and a Signer handoff plugin.
+  system share sheet, a privacy-screen plugin, a Signer handoff plugin and a plugin that
+  receives photos shared by other apps (`ShareInPlugin.java`).
 * **Languages:** English and Arabic (right to left), all in `src/lib/i18n.ts`. The check
   fails on a missing translation: [docs/TRANSLATIONS.md](docs/TRANSLATIONS.md).
 

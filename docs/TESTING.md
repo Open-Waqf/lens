@@ -27,7 +27,12 @@ One rule: run `npm run check` before every commit. It takes about 15 seconds.
   Security Policy had to block an attempt. This is the privacy promise, checked on every run.
 - **Fake Android bridge** (`tests/e2e/support/native-fake.ts`): the app believes it runs on
   Android. Plugin calls are answered and recorded, files go to an in-memory phone storage,
-  and the scanner and file picker return test photos. See `tests/e2e/android.spec.ts`.
+  and the scanner and file picker return test photos. Empty folders stay, as on a phone. A
+  picked or shared file is given as an address and read through the local server, as on a
+  phone (`pickUnreadable` makes that read fail; `share` and `shareToLens()` play another app
+  sharing photos with Lens). See `tests/e2e/android.spec.ts`.
+- `tests/e2e/dec-2026-fixes.spec.ts`: one test per fault of the December 2026 review. Each
+  one failed on the code before its fix.
 - Timing gates (`tests/e2e/perf-gates.spec.ts`, `npm run test:perf`) write their report to
   `test-results/perf/` (not tracked). Thresholds: [perf.md](perf.md).
 
@@ -47,8 +52,13 @@ Native screens (scanner, share sheet) are read through `uiautomator`.
 - `-- --no-install` reuses the installed build. `-- -g "P.2"` runs one test.
 - Photos come from `tests/fixtures/photos/` (made by `scripts/make-photo-fixtures.mjs`).
   Add real phone photos there when you have them: they are harder than drawn pages.
-- Not automated: the fingerprint prompt itself and the system file picker. Test those by
-  hand before a release.
+- P.8 presses the phone's real Back button. P.9 checks that deleting the only document
+  leaves no folder behind (the false "list of documents is missing" banner).
+- Not automated: the fingerprint or PIN prompt itself, the system file picker (restore a
+  backup and import photos through it) and a share from another app into Lens. Test those
+  by hand before a release. For a share, `adb shell am start` only gives Lens the right to
+  read the photo when the address is also passed as the data (`-d`) with
+  `--grant-read-uri-permission`.
 
 Why not Maestro, like Signer: Lens blocks screenshots (FLAG_SECURE), so Maestro's failure
 screenshots are black, and Maestro cannot feed a photo into the import path or read the
