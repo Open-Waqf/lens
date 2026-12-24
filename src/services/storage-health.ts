@@ -2,6 +2,7 @@ import {Capacitor} from '@capacitor/core';
 import {Directory, Filesystem} from '@capacitor/filesystem';
 import {db} from './db';
 import {opfsListFiles} from './filestore/opfs-store';
+import {listStoredDocFiles} from './storage-audit';
 
 export const RISK_FLAG_KEY = 'sahifah.storageRisk.indexMissing';
 
@@ -39,9 +40,15 @@ export async function runStorageHealthProbe(): Promise<StorageHealthReport> {
         db.pages.count()
     ]);
 
-    const filesUnderDocs = Capacitor.isNativePlatform()
+    let filesUnderDocs = Capacitor.isNativePlatform()
         ? await countNativeDocsEntries()
         : await countWebDocFiles();
+    if (Capacitor.isNativePlatform() && docsInDb === 0 && pagesInDb === 0 && filesUnderDocs > 0) {
+        // An empty library: only real files mean lost documents. A deleted document left its
+        // empty folders behind, and those alone showed "metadata loss" (Dec 2026). The files
+        // are only counted in this case, so a full library does not start slower.
+        filesUnderDocs = (await listStoredDocFiles()).length;
+    }
 
     const possibleIndexLoss =
         docsInDb === 0 &&

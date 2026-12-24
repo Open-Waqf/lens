@@ -4,7 +4,7 @@ import {Share} from "@capacitor/share";
 import {showToast} from "../components/toast-notification";
 import {t} from '../lib/i18n';
 import {safeFileName} from '../lib/file-name';
-import {bytesToBase64} from '../lib/bytes';
+import {bytesToBase64, inBlocks} from '../lib/bytes';
 
 // Temporary copies for the share sheet live here, in the app's cache (never in shared
 // storage). Each share gets its own folder, so the file keeps its real name: the person
@@ -165,7 +165,8 @@ export async function shareStream(chunks: AsyncIterable<Uint8Array>, filename: s
     const path = `${folder}/${safeFileName(filename)}`;
     try {
         let first = true;
-        for await (const chunk of chunks) {
+        // The backup format makes many pieces of a few bytes; each write crosses to Android.
+        for await (const chunk of inBlocks(chunks, 512 * 1024)) {
             const data = await bytesToBase64(chunk);
             if (first) {
                 await Filesystem.writeFile({path, data, directory: Directory.Cache, recursive: true});

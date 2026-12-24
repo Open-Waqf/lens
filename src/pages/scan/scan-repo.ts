@@ -318,6 +318,8 @@ export class ScanRepo {
                 // Left behind: the storage check at start removes orphan files.
             }
         }
+        const folder = `docs/${docId}`;
+        await store.removeEmptyFolders?.([`${folder}/pages`, `${folder}/thumbs`, `${folder}/exports`, folder]);
     }
 
     /**
@@ -334,7 +336,10 @@ export class ScanRepo {
             .join(' ')
             .trim();
 
-        await db.docs.update(docId, {searchIndex: fullText});
+        // The user's corrected text stays searchable. Before Dec 2026 the next page read or
+        // deleted in the document replaced it with the raw text.
+        const corrected = (await db.docs.get(docId))?.correctedOcrText?.trim();
+        await db.docs.update(docId, {searchIndex: corrected ? `${corrected}\n${fullText}`.trim() : fullText});
     }
 
     /**

@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
-type Doc = { id: string; pageIds: string[]; updatedAt: number; pdfPath?: string | null };
+type Doc = { id: string; pageIds: string[]; updatedAt: number; pdfPath?: string | null; correctedOcrText?: string; searchIndex?: string };
 type Page = { id: string; docId: string; imagePath: string; thumbPath: string; words?: Array<{ text: string }> };
 
 const state = vi.hoisted(() => ({
@@ -112,3 +112,21 @@ describe('ScanRepo: deleting when a file cannot be deleted', () => {
         expect(state.pages.has('p1')).toBe(false);
     });
 });
+
+describe('ScanRepo: search text of a document', () => {
+    it('keeps the text the user corrected when a page is deleted (Dec 2026)', async () => {
+        state.docs.clear();
+        state.pages.clear();
+        state.deleteShouldFail = false;
+        state.docs.set('d1', {id: 'd1', pageIds: ['p1', 'p2'], updatedAt: 0, correctedOcrText: 'Invoice 42', searchIndex: 'Invoice 42'});
+        for (const id of ['p1', 'p2']) {
+            state.pages.set(id, {id, docId: 'd1', imagePath: `docs/d1/pages/${id}.jpg`, thumbPath: `docs/d1/thumbs/${id}.jpg`, words: [{text: `lnvoice ${id}`}]});
+        }
+        await new ScanRepo().deletePage('p2');
+        const index = state.docs.get('d1')!.searchIndex!;
+        expect(index).toContain('Invoice 42');
+        expect(index).toContain('lnvoice p1');
+        expect(index).not.toContain('p2');
+    });
+});
+

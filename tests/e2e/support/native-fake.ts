@@ -21,8 +21,12 @@ export type FakeAndroidOptions = {
     scan?: string[];
     /** Files the system file picker "returns": local file paths. Empty = user cancelled. */
     pick?: string[];
+    /** Share to Lens: files another app shared with Lens before it started (local file paths). */
+    share?: string[];
+    /** Picked files whose bytes cannot be read (gone, or a cloud file that does not load). */
+    pickUnreadable?: string[];
     /** Biometric hardware present (default true) and whether the fingerprint matches (default true). */
-    biometric?: {available?: boolean; succeed?: boolean};
+    biometric?: {available?: boolean; succeed?: boolean; deviceLock?: boolean};
     /** Make Filesystem.writeFile fail (for example storage full). */
     failWrite?: boolean;
     /** 'missing': Google's document scanner is not on the phone (no Google Play services). */
@@ -35,12 +39,14 @@ export type FakeAndroidOptions = {
     signer?: boolean;
     /** Files already on the phone at start: "DATA/docs/a/pages/p.jpg" or "CACHE/x.pdf" -> base64. */
     existingFiles?: Record<string, string>;
+    /** Empty folders already on the phone at start, e.g. "DATA/docs/a/pages". */
+    existingFolders?: string[];
 };
 
 // Every native method the app calls (src/), per plugin. A method missing here makes
 // Capacitor throw "not implemented", which a test shows at once.
 const METHODS: Record<string, string[]> = {
-    App: ['addListener', 'removeListener', 'removeAllListeners', 'exitApp', 'getLaunchUrl'],
+    App: ['addListener', 'removeListener', 'removeAllListeners', 'exitApp', 'minimizeApp', 'getLaunchUrl'],
     Filesystem: ['writeFile', 'appendFile', 'deleteFile', 'readFile', 'readdir', 'mkdir', 'rmdir', 'stat', 'getUri', 'addListener', 'removeListener'],
     Share: ['share', 'canShare'],
     Haptics: ['impact', 'notification', 'vibrate', 'selectionStart', 'selectionChanged', 'selectionEnd'],
@@ -51,6 +57,7 @@ const METHODS: Record<string, string[]> = {
     PrivacyScreen: ['setLockEnabled'],
     SignerHandoff: ['isAvailable', 'open'],
     CameraCapture: ['takePhoto'],
+    ShareIn: ['take', 'addListener', 'removeListener'],
 };
 
 const FILE_ROUTE = '/__fake_android_file__/';
@@ -67,25 +74,44 @@ export async function fakeAndroid(page: Page, options: FakeAndroidOptions = {}) 
         served[`camera-${i}.jpg`] = p;
         return `/data/user/0/org.openwaqf.lens/cache/camera/camera-${i}.jpg`;
     });
-    const picked = (options.pick || []).map((p) => ({
+    const picked = (options.pick || []).map((p, i) => {
+        // A picked file is read through the app's local server, by its address (as on a phone).
+        if (!options.pickUnreadable?.includes(p)) served[`picked-${i}`] = p;
+        return {
         name: p.split('/').pop(),
-        path: `content://com.android.providers.media.documents/document/${encodeURIComponent(p.split('/').pop()!)}`,
+        path: `content://com.android.providers.media.documents/document/picked-${i}`,
         mimeType: p.endsWith('.png') ? 'image/png' : p.endsWith('.pdf') ? 'application/pdf' : p.endsWith('.slbk') ? 'application/octet-stream' : 'image/jpeg',
+        size: fs.statSync(p).size,
         data: fs.readFileSync(p).toString('base64'),
-    }));
+    };});
+    const shared = (options.share || []).map((p, i) => {
+        served[`shared-${i}`] = p;
+        return {uri: `content://media/external/images/media/shared-${i}`, mimeType: 'image/jpeg'};
+    });
     await page.route(`**${FILE_ROUTE}*`, (route) => {
         const name = decodeURIComponent(route.request().url().split(FILE_ROUTE)[1]);
         const file = served[name];
         if (!file) return route.fulfill({status: 404});
-        return route.fulfill({status: 200, contentType: 'image/jpeg', body: fs.readFileSync(file)});
+        return route.fulfill({status: 200, contentType: file.endsWith('.jpg') ? 'image/jpeg' : 'application/octet-stream', body: fs.readFileSync(file)});
     });
 
-    await page.addInitScript(({methods, options, scanUris, picked, cameraPaths, fileRoute}) => {
+    await page.addInitScript(({methods, options, scanUris, picked, cameraPaths, shared, fileRoute}) => {
+        let sharePending: any[] = shared.slice();
         const calls: any[] = [];
         const listeners: Record<string, Array<(data: any) => void>> = {};
         // In-memory folders: "DATA/docs/x/pages/p.jpg" -> base64 chunks.
         const files: Record<string, string[]> = {};
-        for (const [p, data] of Object.entries(options.existingFiles || {})) files[p] = [data as string];
+        // Folders stay when their last file is deleted, as on a phone.
+        const dirs = new Set<string>();
+        const addDirs = (k: string) => {
+            const parts = k.split('/').slice(0, -1);
+            while (parts.length > 1) dirs.add(parts.join('/')), parts.pop();
+        };
+        for (const [p, data] of Object.entries(options.existingFiles || {})) {
+            files[p] = [data as string];
+            addDirs(p);
+        }
+        for (const d of options.existingFolders || []) addDirs(`${d}/x`);
         let nextId = 1;
         const bio = {available: true, succeed: true, ...(options.biometric || {})};
         const key = (o: any) => `${o.directory || 'ABS'}/${String(o.path).replace(/^\/+/, '')}`;
@@ -96,6 +122,7 @@ export async function fakeAndroid(page: Page, options: FakeAndroidOptions = {}) 
                 case 'Filesystem.writeFile':
                     if (options.failWrite) throw new Error('No space left on device');
                     files[key(o)] = [o.data];
+                    addDirs(key(o));
                     return {uri: uriFor(o)};
                 case 'Filesystem.appendFile':
                     (files[key(o)] ||= []).push(o.data);
@@ -130,12 +157,21 @@ export async function fakeAndroid(page: Page, options: FakeAndroidOptions = {}) 
                         const rest = f.slice(prefix.length).split('/');
                         names.set(rest[0], rest.length > 1 ? 'directory' : 'file');
                     }
-                    if (!names.size && o.path) throw new Error('Directory does not exist');
+                    for (const d of dirs) {
+                        if (d.startsWith(prefix)) names.set(d.slice(prefix.length).split('/')[0], 'directory');
+                    }
+                    if (!names.size && o.path && !dirs.has(prefix.slice(0, -1))) throw new Error('Directory does not exist');
                     return {files: [...names].map(([name, type]) => ({name, type, size: 0, uri: ''}))};
                 }
                 case 'Filesystem.rmdir': {
                     const prefix = key(o).replace(/\/$/, '') + '/';
-                    for (const f of Object.keys(files)) if (f.startsWith(prefix)) delete files[f];
+                    const inside = [...Object.keys(files), ...dirs].filter((f) => f.startsWith(prefix));
+                    if (inside.length && !o.recursive) throw new Error('Folder is not empty');
+                    for (const f of inside) {
+                        delete files[f];
+                        dirs.delete(f);
+                    }
+                    dirs.delete(prefix.slice(0, -1));
                     return {};
                 }
                 case 'Filesystem.getUri':
@@ -153,7 +189,13 @@ export async function fakeAndroid(page: Page, options: FakeAndroidOptions = {}) 
                 }
                 case 'FilePicker.pickFiles':
                     if (!picked.length) throw Object.assign(new Error('pickFiles canceled.'), {code: 'USER_CANCELLED'});
-                    return {files: picked.slice(0, o.limit || picked.length)};
+                    // The data only when asked for, as the real plugin does.
+                    return {files: picked.slice(0, o.limit || picked.length).map(({data, ...f}: any) => (o.readData ? {...f, data} : f))};
+                case 'ShareIn.take': {
+                    const items = sharePending;
+                    sharePending = [];
+                    return {items, refused: 0};
+                }
                 case 'Share.share':
                     if (options.shareCancel) throw new Error('Share canceled');
                     return {};
@@ -164,7 +206,8 @@ export async function fakeAndroid(page: Page, options: FakeAndroidOptions = {}) 
                     if (!files[`CACHE/${o.path}`]) throw new Error('file_missing');
                     return {};
                 case 'NativeBiometric.isAvailable':
-                    return {isAvailable: bio.available, biometryType: bio.available ? 3 : 0};
+                    // `deviceLock`: the phone has a PIN but no fingerprint.
+                    return {isAvailable: bio.available || (!!o.useFallback && !!bio.deviceLock), biometryType: bio.available ? 3 : 0, deviceIsSecure: bio.available || !!bio.deviceLock};
                 case 'NativeBiometric.verifyIdentity':
                     if (!bio.succeed) throw new Error('Authentication failed.');
                     return {};
@@ -196,12 +239,16 @@ export async function fakeAndroid(page: Page, options: FakeAndroidOptions = {}) 
         (window as any).__fakeAndroid = {
             calls,
             files,
+            dirs,
+            shareAgain() {
+                sharePending = shared.slice();
+            },
             fire(plugin: string, eventName: string, data: any) {
                 for (const cb of listeners[`${plugin}:${eventName}`] || []) cb(data);
                 return (listeners[`${plugin}:${eventName}`] || []).length;
             },
         };
-    }, {methods: METHODS, options, scanUris, picked, cameraPaths, fileRoute: FILE_ROUTE});
+    }, {methods: METHODS, options, scanUris, picked, cameraPaths, shared, fileRoute: FILE_ROUTE});
 }
 
 /** All native calls so far, optionally only one plugin's. */
@@ -218,6 +265,14 @@ export async function nativeFiles(page: Page): Promise<string[]> {
 /** Fire an Android event (e.g. App 'backButton'). Returns how many listeners received it. */
 export async function fireNative(page: Page, plugin: string, eventName: string, data: any = {}): Promise<number> {
     return page.evaluate(([p, e, d]) => (window as any).__fakeAndroid.fire(p, e, d), [plugin, eventName, data] as const);
+}
+
+/** Another app shares the `share` files with Lens while it is running. */
+export async function shareToLens(page: Page) {
+    await page.evaluate(() => (window as any).__fakeAndroid.shareAgain());
+    await fireNative(page, 'App', 'appStateChange', {isActive: false});
+    await fireNative(page, 'ShareIn', 'shared');
+    await fireNative(page, 'App', 'appStateChange', {isActive: true});
 }
 
 /** Press the Android Back button. */

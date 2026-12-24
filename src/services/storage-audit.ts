@@ -51,7 +51,7 @@ async function listNativeFilesRecursive(rootPath: string): Promise<string[]> {
     return out;
 }
 
-async function listStoredDocFiles(): Promise<string[]> {
+export async function listStoredDocFiles(): Promise<string[]> {
     if (Capacitor.isNativePlatform()) {
         return await listNativeFilesRecursive('docs');
     }

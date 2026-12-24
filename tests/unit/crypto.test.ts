@@ -166,6 +166,15 @@ describe('Critical: Backup Encryption Protocol', () => {
         }).rejects.toThrowError('Vault file is corrupted or incomplete.');
     });
 
+    it('says "damaged", not "wrong password", when a later piece does not open (Dec 2026)', async () => {
+        const encrypted = await collectEncrypted(encryptStream(stringToStream('secret'), 'right-pass', {docCount: 1}));
+        encrypted[encrypted.length - 1] ^= 0xff;
+
+        await expect(async () => {
+            await streamToString(decryptStream(bytesToStream(encrypted), 'right-pass'));
+        }).rejects.toThrowError('Vault file is corrupted or incomplete.');
+    });
+
     it('decrypts legacy v2 backups for backward compatibility', async () => {
         const legacy = await buildLegacyV2Encrypted('legacy payload', 'legacy-pass');
         const result = await streamToString(decryptStream(bytesToStream(legacy), 'legacy-pass'));

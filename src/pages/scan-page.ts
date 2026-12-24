@@ -402,7 +402,12 @@ export class ScanPage extends LitElement {
         this.session.setStage('idle');
     };
 
-    private onEditorSave = async (ev: CustomEvent<PageEditorSaveDetail>) => {
+    private onEditorSave = (ev: CustomEvent<PageEditorSaveDetail>) => {
+        ev.detail.stored = this.storeFromEditor(ev);
+        return ev.detail.stored;
+    };
+
+    private storeFromEditor = async (ev: CustomEvent<PageEditorSaveDetail>): Promise<void> => {
         this.busy = true;
         this.error = null;
         this.requestUpdate();
@@ -441,7 +446,7 @@ export class ScanPage extends LitElement {
                 }
                 const nextId = this.importReviewQueue[0];
                 if (nextId) {
-                    this.importReviewIndex = this.importReviewTotal - this.importReviewQueue.length + 1;
+                    // The "2 of 5" label changes with the page, not before it.
                     await new Promise(r => setTimeout(r, 50));
                     await this.openExistingPageInEditor(nextId);
                     return;
@@ -778,10 +783,12 @@ export class ScanPage extends LitElement {
         this.beginCameraFromGesture(true);
     };
 
-    private async batchImport(files: File[], source: 'scanner' | 'file' = 'file'): Promise<void> {
+    /** `unread`: photos of the same pick that could not even be read (counted in the message). */
+    private async batchImport(files: File[], source: 'scanner' | 'file' = 'file', unread = 0): Promise<void> {
         this.busy = true;
         this.error = null;
         try {
+            const isNewDoc = !this.session.docId;
             const docId = await this.ensureDocId();
 
             if (this.replacePageId && files.length > 0) {
@@ -809,7 +816,9 @@ export class ScanPage extends LitElement {
 
             const filesToImport = files.slice(0, remaining);
             const importedPageIds: string[] = [];
-            for (const file of filesToImport) {
+            let failed: unknown = null;
+            let failedCount = unread;
+            for (const file of filesToImport) try {
                 const qualityPlan = await this.resolveImportQualityPlan(file, source === 'scanner' ? 'original' : 'archive');
                 const {master, thumb} = await processPhoto({
                     blob: file,
@@ -822,8 +831,23 @@ export class ScanPage extends LitElement {
                 const pageId = await this.repo.addNewPage(docId, master, thumb);
                 importedPageIds.push(pageId);
                 this.newPageIds.add(pageId);
+            } catch (e) {
+                // One photo that cannot be opened does not stop the others (Dec 2026).
+                console.warn('Photo not imported', e);
+                failed = e;
+                failedCount++;
             }
 
+            if (failed && importedPageIds.length === 0) {
+                if (isNewDoc) {
+                    // Nothing came in: do not leave an empty document in the library.
+                    await this.repo.deleteDocCompletely(docId);
+                    this.session.setCurrentDocId(null);
+                    this.docTitle = null;
+                }
+                throw failed;
+            }
+            if (failedCount > 0) this.error = t('scan.import_some_failed', {failed: failedCount, total: filesToImport.length + unread});
             if (files.length > remaining) {
                 this.error = t('scan.max_pages_reached', {max: MAX_PAGES_PER_BATCH});
             }

@@ -1,8 +1,7 @@
-import {html, LitElement} from 'lit';
+import {html, LitElement, type TemplateResult} from 'lit';
 import {customElement, query, state} from 'lit/decorators.js';
 import {repeat} from 'lit/directives/repeat.js';
 import {live} from 'lit/directives/live.js';
-import {unsafeHTML} from 'lit/directives/unsafe-html.js';
 
 import {db} from '../services/db';
 import type {DocRecord} from '../domain/types';
@@ -223,7 +222,7 @@ export class LibraryPage extends LitElement {
 
     // --- RENDER HELPERS ---
 
-    private getSearchSnippet(fullText: string | undefined, query: string): string | null {
+    private getSearchSnippet(fullText: string | undefined, query: string): TemplateResult | null {
         if (!fullText || !query) return null;
 
         const q = query.trim().toLowerCase();
@@ -260,8 +259,11 @@ export class LibraryPage extends LitElement {
         // Highlight match case-insensitively
         // Escape regex special chars in query
         const escapedQuery = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const regex = new RegExp(`(${escapedQuery})`, 'gi');
-        return snippet.replace(regex, '<b class="text-emerald-400 bg-emerald-950/50 px-0.5 rounded">$1</b>');
+        // The text comes from scanned pages: always shown as text, never as HTML. Splitting
+        // on a group keeps the matches, at the odd positions.
+        const parts = snippet.split(new RegExp(`(${escapedQuery})`, 'gi'));
+        return html`${parts.map((part, i) => i % 2
+                ? html`<b class="text-emerald-400 bg-emerald-950/50 px-0.5 rounded">${part}</b>` : part)}`;
     }
 
     private async moveSelectedToFolder() {
@@ -380,6 +382,12 @@ export class LibraryPage extends LitElement {
         `;
     }
 
+    private renderNoResultsText() {
+        const mark = '\u0000';
+        const [before, after] = t('library.no_results', {query: mark}).split(mark);
+        return html`${before}<b>${this.query}</b>${after}`;
+    }
+
     private renderNoSearchResults() {
         return html`
             <div class="flex flex-col items-center justify-center py-20 text-center space-y-4">
@@ -389,7 +397,7 @@ export class LibraryPage extends LitElement {
                               d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
                     </svg>
                 </div>
-                <div class="text-slate-400">${unsafeHTML(t('library.no_results', {query: `<b>${this.query}</b>`}))}</div>
+                <div class="text-slate-400">${this.renderNoResultsText()}</div>
                 <button class="text-emerald-400 text-sm font-bold hover:underline"
                         @click=${() => {
                             this.query = '';
@@ -652,7 +660,7 @@ export class LibraryPage extends LitElement {
 
                     ${snippet ? html`
                         <div class="mt-2 text-xs text-slate-400 bg-slate-950/50 p-2 rounded border border-slate-800/50 line-clamp-2 leading-relaxed">
-                            ${unsafeHTML(snippet)}
+                            ${snippet}
                         </div>
                     ` : null}
 

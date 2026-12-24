@@ -20,6 +20,29 @@ export async function base64ToBytes(base64: string): Promise<Uint8Array> {
     return new Uint8Array(await blob.arrayBuffer());
 }
 
+/** Join small pieces of a stream into blocks of at least `size` bytes (the last may be smaller). */
+export async function* inBlocks(chunks: AsyncIterable<Uint8Array>, size: number): AsyncGenerator<Uint8Array> {
+    let parts: Uint8Array[] = [];
+    let length = 0;
+    const join = () => {
+        const out = new Uint8Array(length);
+        let at = 0;
+        for (const p of parts) {
+            out.set(p, at);
+            at += p.length;
+        }
+        parts = [];
+        length = 0;
+        return out;
+    };
+    for await (const chunk of chunks) {
+        parts.push(chunk);
+        length += chunk.length;
+        if (length >= size) yield join();
+    }
+    if (length > 0) yield join();
+}
+
 export function toArrayBuffer(buffer: BlobPart | Uint8Array): ArrayBuffer {
     if (buffer instanceof Uint8Array) {
         // Fix 2: Cast the return type explicitly to ArrayBuffer

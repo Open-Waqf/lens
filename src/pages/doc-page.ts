@@ -152,7 +152,13 @@ export class DocPage extends LitElement {
         }
     }
 
+    // The file each shown thumbnail came from: it is read again only when that changes.
+    private thumbPaths: Record<string, string> = {};
+    private loadToken = 0;
+
     private revokeUrls() {
+        this.loadToken++;
+        this.thumbPaths = {};
         for (const u of Object.values(this.thumbs)) URL.revokeObjectURL(u);
         if (this.viewerUrl) URL.revokeObjectURL(this.viewerUrl);
         this.thumbs = {};
@@ -257,6 +263,7 @@ export class DocPage extends LitElement {
     }
 
     private async load(): Promise<void> {
+        const token = ++this.loadToken;
         this.error = null;
         const doc = await db.docs.get(this.docId);
         if (!doc) {
@@ -279,18 +286,34 @@ export class DocPage extends LitElement {
         this.folderSuggestions = folders.sort();
 
         const store = getFileStore();
-        for (const u of Object.values(this.thumbs)) URL.revokeObjectURL(u);
+        // This runs at every OCR step of every page: read only thumbnails not shown yet.
         const thumbs: Record<string, string> = {};
-
+        const paths: Record<string, string> = {};
+        const made: string[] = [];
         for (const p of this.pages) {
+            if (this.thumbs[p.id] && this.thumbPaths[p.id] === p.thumbPath) {
+                thumbs[p.id] = this.thumbs[p.id];
+                paths[p.id] = p.thumbPath;
+                continue;
+            }
             try {
                 const bytes = await store.get(p.thumbPath);
-                const blob = bytesToBlob(bytes, detectImageMime(bytes));
-                thumbs[p.id] = URL.createObjectURL(blob);
+                const url = URL.createObjectURL(bytesToBlob(bytes, detectImageMime(bytes)));
+                made.push(url);
+                thumbs[p.id] = url;
+                paths[p.id] = p.thumbPath;
             } catch {
             }
+            if (token !== this.loadToken) break; // a newer load has started, or the page closed
         }
+        if (token !== this.loadToken) {
+            for (const u of made) URL.revokeObjectURL(u);
+            return;
+        }
+        const kept = new Set(Object.values(thumbs));
+        for (const u of Object.values(this.thumbs)) if (!kept.has(u)) URL.revokeObjectURL(u);
         this.thumbs = thumbs;
+        this.thumbPaths = paths;
     }
 
     private getRawExtractedTextContent(): string {
@@ -364,7 +387,11 @@ export class DocPage extends LitElement {
         }
     }
 
-    private async onEditorSave(ev: CustomEvent<PageEditorSaveDetail>) {
+    private onEditorSave(ev: CustomEvent<PageEditorSaveDetail>) {
+        ev.detail.stored = this.storeEditedPage(ev);
+    }
+
+    private async storeEditedPage(ev: CustomEvent<PageEditorSaveDetail>): Promise<void> {
         if (!this.editingPage) return;
         this.busy = true;
         try {

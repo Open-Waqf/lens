@@ -2,7 +2,7 @@
 // (tests/e2e/support/native-fake.ts). Phone screen only (@phone).
 import path from 'node:path';
 import {expect, test} from './support/test';
-import {enableAppLock, fakeAndroid, nativeCalls, nativeFiles, pressBack} from './support/native-fake';
+import {enableAppLock, fakeAndroid, fireNative, nativeCalls, nativeFiles, pressBack, shareToLens} from './support/native-fake';
 
 const PAGE1 = path.resolve('tests/test-images/page1.jpg');
 
@@ -289,4 +289,28 @@ test.describe('A. Android app (fake Android bridge) @phone', () => {
         const types = (await nativeCalls(page, 'FilePicker'))[0].options.types as string[];
         expect(types.some((t) => t.includes('pdf'))).toBe(false);
     });
+
+    test('A.25 Deleting the last document leaves no empty folder, and no "metadata loss" banner', async ({page}) => {
+        await fakeAndroid(page, {scan: [PAGE1]});
+        await scanOnePage(page);
+        await page.getByTestId('btn-done').click();
+        await page.getByTestId('btn-more').click();
+        await page.getByRole('button', {name: 'Delete document'}).click();
+        await expect.poll(() => page.evaluate(() => [...(window as any).__fakeAndroid.dirs].filter((d: string) => d.startsWith('DATA/docs/'))), {timeout: 10_000}).toEqual([]);
+    });
+
+    test('A.26 Empty folders left by an older version do not show the "metadata loss" banner', async ({page}) => {
+        await page.addInitScript(() => localStorage.setItem('sahifah.storageRisk.indexMissing', '1')); // set by the older version
+        await fakeAndroid(page, {existingFolders: ['DATA/docs/old1/pages', 'DATA/docs/old1/thumbs']});
+        await page.goto('/#/library');
+        await expect.poll(() => page.evaluate(() => localStorage.getItem('sahifah.storageRisk.indexMissing')), {timeout: 10_000}).toBeNull();
+        await expect(page.getByText('Your list of documents is missing')).toHaveCount(0);
+    });
+
+    test('A.27 Page files with an empty library still show the banner', async ({page}) => {
+        await fakeAndroid(page, {existingFiles: {'DATA/docs/doc1/pages/p1.jpg': Buffer.from('x').toString('base64')}});
+        await page.goto('/#/library');
+        await expect(page.getByText('Your list of documents is missing')).toBeVisible({timeout: 10_000});
+    });
+
 });

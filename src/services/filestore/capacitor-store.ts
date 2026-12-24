@@ -42,6 +42,17 @@ export class CapacitorFileStore implements FileStore {
         }
     }
 
+    async removeEmptyFolders(paths: string[]): Promise<void> {
+        for (const path of paths) {
+            try {
+                // Not recursive: Android refuses when the folder still holds a file.
+                await Filesystem.rmdir({path, directory: Directory.Data, recursive: false});
+            } catch {
+                // Missing, or not empty: leave it.
+            }
+        }
+    }
+
     async exists(path: string): Promise<boolean> {
         try {
             // REGRESSION FIX: Use 'stat' instead of 'getUri'.

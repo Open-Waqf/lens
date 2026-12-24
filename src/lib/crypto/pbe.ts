@@ -372,6 +372,9 @@ export async function* decryptStream(
     password: string
 ): AsyncGenerator<Uint8Array> {
     const reader = new ChunkReader(stream);
+    // Once the header or a first piece has opened, the password is right: a later piece that
+    // does not open is damage, not a wrong password (Dec 2026).
+    let passwordProven = false;
 
     try {
         const magic = await reader.readExactly(4);
@@ -392,13 +395,15 @@ export async function* decryptStream(
                     throw new Error(ERR_UNSUPPORTED_VAULT_VERSION);
                 })();
 
+        passwordProven = versionBe === CURRENT_VERSION; // its header is encrypted too
         for await (const chunk of gen) {
+            passwordProven = true;
             yield chunk;
         }
     } catch (e) {
         const err = e as Error;
         if (err.name === 'OperationError') {
-            throw new Error(ERR_INCORRECT_PASSWORD);
+            throw new Error(passwordProven ? ERR_CORRUPTED_VAULT : ERR_INCORRECT_PASSWORD);
         }
         if (err.message.startsWith('Unexpected EOF')) {
             throw new Error(ERR_CORRUPTED_VAULT);

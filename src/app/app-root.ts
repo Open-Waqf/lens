@@ -314,6 +314,13 @@ export class AppRoot extends LitElement {
     private _onGlobalError = (ev: Event) => {
         const e = ev as ErrorEvent;
         if (e.message?.includes('ResizeObserver')) return;
+        // A screen is showing: one failed tap must not cover it with a page that offers to
+        // erase everything. That page is only for an app that cannot show anything (Dec 2026).
+        if (this.querySelector('library-page, scan-page, doc-page, settings-page, auth-lock')) {
+            console.error('Script error', e.error ?? e.message);
+            showToast(t('errors.background'), 'error');
+            return;
+        }
         this.fatal = {message: e.message || t('errors.generic'), detail: e.error?.stack};
     };
 
@@ -329,6 +336,8 @@ export class AppRoot extends LitElement {
     private _onVisibilityChange = () => {
         if (document.visibilityState === 'hidden') {
             AuthService.lock();
+        } else {
+            AuthService.endExternalActions();
         }
     };
 

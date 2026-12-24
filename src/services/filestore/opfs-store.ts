@@ -8,6 +8,9 @@ export interface FileStore {
     del(path: string): Promise<void>;
 
     exists(path: string): Promise<boolean>;
+
+    /** Remove folders that are empty. A folder that still holds something stays. */
+    removeEmptyFolders?(paths: string[]): Promise<void>;
 }
 
 function splitPath(path: string): string[] {

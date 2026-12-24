@@ -111,3 +111,16 @@ test('P.7 A finger drags a crop corner, and the corner follows', async ({app: {p
     expect(quadAfter.x - quadBefore.x, 'the corner moved right').toBeGreaterThan(50);
     expect(quadAfter.y - quadBefore.y, 'the corner moved down').toBeGreaterThan(50);
 });
+test('P.9 Deleting the only document leaves no folder behind and no "metadata loss" banner', async ({app: {page}}) => {
+    await importPhoto(page, path.join(PHOTOS, 'french-invoice.jpg'));
+    await page.getByRole('button', {name: 'Save Scan'}).click();
+    await expect(page.locator('page-editor')).toBeHidden({timeout: 30_000});
+    await page.getByTestId('btn-done').click();
+    await page.getByTestId('btn-more').click();
+    await page.getByRole('button', {name: 'Delete document'}).click();
+    await expect.poll(() => adb('shell', 'run-as', APP_ID, 'find', 'files/docs', '-mindepth', '1').trim(), {timeout: 15_000}).toBe('');
+    await page.reload();
+    await expect(page.getByRole('heading', {name: 'Library'})).toBeVisible({timeout: 20_000});
+    await page.waitForTimeout(4000); // the check runs a moment after start
+    expect(await page.evaluate(() => localStorage.getItem('sahifah.storageRisk.indexMissing'))).toBeNull();
+});

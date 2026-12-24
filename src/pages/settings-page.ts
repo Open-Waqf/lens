@@ -21,12 +21,13 @@ import {i18n, t, type LocaleCode} from '../lib/i18n';
 import {toUserErrorMessage} from '../lib/user-error';
 import {mapRestoreError} from '../lib/restore-error';
 import {safeBackupPath} from '../lib/backup-path';
+import {checkBackupRecords} from '../lib/backup-records';
 import {deleteOrphanStorageFiles, findOrphanStorageFiles} from '../services/storage-audit';
 
 import {CapacitorFileStore} from "../services/filestore/capacitor-store";
 import {hasIndexLossRiskFlag, runStorageHealthProbe} from '../services/storage-health';
 import {rebuildLibraryIndexFromFiles} from '../services/rebuild-index';
-import {type BackupMetadata, IncompleteBackupError, restoreFromZipStream} from '../services/restore-stream';
+import {type BackupMetadata, IncompleteBackupError, InvalidBackupError, restoreFromZipStream} from '../services/restore-stream';
 import {getPersistenceStatus, type PersistenceStatus} from '../services/storage-persistence';
 import {pickedFileToBlob} from '../services/picked-file';
 import {syncPrivacyScreen} from '../services/privacy-screen';
@@ -394,7 +395,9 @@ export class SettingsPage extends LitElement {
 
         const result = await restoreFromZipStream(chunks, {
             onMetadata: async (m) => {
-                meta = m;
+                const checked = checkBackupRecords(m.docs as DocRecord[], m.pages as PageRecord[]);
+                if (!checked) throw new InvalidBackupError();
+                meta = checked;
                 const mode = await this.askRestoreMode(m.docs.length);
                 if (!mode) return null;
                 this.backupTotal = m.pages.length * 2 + m.docs.length;

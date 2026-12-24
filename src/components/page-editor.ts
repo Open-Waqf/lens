@@ -14,6 +14,9 @@ import {Icons} from './icons';
 export type PageEditorSaveDetail = {
     master: { bytes: Uint8Array; width: number; height: number };
     thumb: { bytes: Uint8Array; width: number; height: number };
+    // Set by the screen that stores the page. The editor stays busy until it is done, so a
+    // second tap on Save cannot store the page twice (Dec 2026).
+    stored?: Promise<void>;
 };
 
 export type PageEditorShareDetail = {
@@ -507,9 +510,20 @@ export class PageEditor extends LitElement {
     private detectQuad(rgba: Uint8ClampedArray, w: number, h: number): Promise<Quad | null> {
         return new Promise((resolve) => {
             const wkr = new Worker(new URL('../lib/scan/edge-worker.ts', import.meta.url), {type: 'module'});
+            // A worker that crashes or never answers means "no edges found": the whole photo
+            // stays. Save waits for this, so it must always end (Dec 2026).
+            const giveUp = () => {
+                window.clearTimeout(timer);
+                wkr.terminate();
+                resolve(null);
+            };
+            const timer = window.setTimeout(giveUp, 15_000);
+            wkr.addEventListener('error', giveUp);
+            wkr.addEventListener('messageerror', giveUp);
             const onMsg = (ev: MessageEvent<any>) => {
                 const msg = ev.data;
                 if (msg?.type !== 'result') return;
+                window.clearTimeout(timer);
                 wkr.terminate();
                 const q = msg.quad as Point[] | null;
                 if (!q || Number(msg.confidence) < 0.35) return resolve(null);
@@ -679,6 +693,7 @@ export class PageEditor extends LitElement {
             this.dispatchEvent(
                 new CustomEvent<PageEditorSaveDetail>('page-editor-save', {detail, bubbles: true, composed: true}),
             );
+            await detail.stored;
         } catch (e) {
             this.err = (e as Error).message ?? String(e);
         } finally {
