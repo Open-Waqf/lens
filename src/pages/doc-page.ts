@@ -673,6 +673,7 @@ export class DocPage extends LitElement {
             return html`
                 <page-editor
                         .blob=${this.editingBlob}
+                        .source=${'saved'}
                         ?disableAutoDetect=${true}
                         @page-editor-save=${this.onEditorSave}
                         @page-editor-share=${this.onEditorShare}

@@ -131,3 +131,38 @@ test('E.7 The document page does not read its thumbnails again while OCR runs', 
     expect(await thumb.evaluate((img: HTMLImageElement) => img.naturalWidth), 'the picture is still there').toBeGreaterThan(0);
 });
 
+test('E.8 Editing a saved page does not sharpen or resize it again', async ({page}) => {
+    await page.addInitScript(() => {
+        (window as any).__saveJobs = [];
+        const orig = Worker.prototype.postMessage;
+        Worker.prototype.postMessage = function (msg: any, ...rest: any[]) {
+            if (typeof msg?.id === 'string' && msg.id.startsWith('save')) (window as any).__saveJobs.push({sharpen: msg.sharpenAmount, w: msg.outW, h: msg.outH});
+            return (orig as any).call(this, msg, ...rest);
+        };
+    });
+    await importFiles(page, ['good']);
+    await expect(page.getByTestId('editor-loading')).toBeHidden({timeout: 30_000});
+    await page.getByRole('button', {name: 'Save Scan'}).click();
+    await expect(page.locator('page-editor')).toBeHidden({timeout: 30_000});
+    const saved = (await rows(page, 'pages'))[0];
+    // Once from the scan result screen, once from the document.
+    await page.getByTestId('scan-strip').getByRole('button', {name: 'Edit page'}).click();
+    await expect(page.getByTestId('editor-loading')).toBeHidden({timeout: 30_000});
+    await page.getByRole('button', {name: 'Save Scan'}).click();
+    await expect(page.locator('page-editor')).toBeHidden({timeout: 30_000});
+    await page.getByTestId('btn-done').click();
+    await page.getByRole('button', {name: 'Open page 1'}).first().click();
+    await page.getByRole('button', {name: 'Edit page'}).click();
+    await expect(page.getByTestId('editor-loading')).toBeHidden({timeout: 30_000});
+    await page.getByRole('button', {name: 'Save Scan'}).click();
+    await expect(page.locator('page-editor')).toBeHidden({timeout: 30_000});
+    const jobs = await page.evaluate(() => (window as any).__saveJobs);
+    expect(jobs).toHaveLength(3);
+    expect(jobs[0].sharpen, 'the first save of a photo is sharpened').toBeGreaterThan(0);
+    for (const job of jobs.slice(1)) {
+        expect(job.sharpen).toBe(0);
+        expect(Math.abs(job.w - saved.width)).toBeLessThanOrEqual(2);
+        expect(Math.abs(job.h - saved.height)).toBeLessThanOrEqual(2);
+    }
+});
+

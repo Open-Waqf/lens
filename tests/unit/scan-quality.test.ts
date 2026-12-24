@@ -64,4 +64,14 @@ describe('scan quality policy', () => {
         });
         expect(magic.sharpenAmount).toBeLessThan(plain.sharpenAmount);
     });
+
+    it('keeps a saved page as it is when it is edited again: no sharpening, no resize (Dec 2026)', () => {
+        for (const filter of ['original', 'magic', 'bw'] as const) {
+            for (const [w, h] of [[2100, 2800], [900, 1200], [1875, 2500]]) {
+                const plan = resolveScanQualityPlan({action: 'save', preset: 'keep', filter, rawWidth: w, rawHeight: h});
+                expect(plan.sharpenAmount).toBe(0);
+                expect([plan.masterWidth, plan.masterHeight]).toEqual([w, h]);
+            }
+        }
+    });
 });

@@ -76,7 +76,8 @@ export class PageEditor extends LitElement {
     // Where the image comes from. 'scanner' = Google's document scanner (Quick Scan): the
     // page is already found, straightened and cleaned, so it is saved as it is (no upscale,
     // no sharpening, no edge detection), unless the user picks a filter. Nov 2026.
-    @property({type: String}) source: 'scanner' | 'camera' | 'file' = 'file';
+    // 'saved' = a page of the library opened again: it keeps its size and is not sharpened again.
+    @property({type: String}) source: 'scanner' | 'camera' | 'file' | 'saved' = 'file';
 
     @state() private rotation: 0 | 90 | 180 | 270 = 0;
     // `busy` = saving or sharing: the only time the action buttons are disabled.
@@ -681,7 +682,7 @@ export class PageEditor extends LitElement {
             const rawSize = computeOutputSize(mappedQuad);
             const qualityPlan = resolveScanQualityPlan({
                 action: 'save',
-                preset: this.source === 'scanner' ? 'original' : 'archive',
+                preset: this.source === 'saved' ? 'keep' : this.source === 'scanner' ? 'original' : 'archive',
                 filter: this.filter,
                 rawWidth: rawSize.w,
                 rawHeight: rawSize.h,
@@ -734,7 +735,7 @@ export class PageEditor extends LitElement {
             const rawSize = computeOutputSize(mappedQuad);
             const qualityPlan = resolveScanQualityPlan({
                 action: 'share',
-                preset: this.source === 'scanner' ? 'original' : 'share',
+                preset: this.source === 'saved' ? 'keep' : this.source === 'scanner' ? 'original' : 'share',
                 filter: this.filter,
                 rawWidth: rawSize.w,
                 rawHeight: rawSize.h,

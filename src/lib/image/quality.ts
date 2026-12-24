@@ -1,6 +1,6 @@
 import type {FilterMode} from '../../domain/types';
 
-export type ScanQualityPreset = 'archive' | 'share' | 'original';
+export type ScanQualityPreset = 'archive' | 'share' | 'original' | 'keep';
 export type ScanQualityAction = 'save' | 'share';
 
 export type ScanQualityPlan = {
@@ -47,6 +47,18 @@ function getPresetPolicy(preset: ScanQualityPreset, action: ScanQualityAction): 
             thumbMax: 900,
             thumbJpegQuality: 0.82,
             baseSharpen: 0.42,
+        };
+    }
+    if (preset === 'keep') {
+        // A page that was already saved, opened again to crop, rotate or filter it. It was
+        // sharpened (or left alone on purpose) at its first save: never sharpen or resize it
+        // again. Before Dec 2026 every edit sharpened the page once more.
+        return {
+            maxDim: 2800, // the largest size a saved page can have (archive)
+            masterJpegQuality: 0.95,
+            thumbMax: 900,
+            thumbJpegQuality: 0.82,
+            baseSharpen: 0,
         };
     }
     if (preset === 'original') {

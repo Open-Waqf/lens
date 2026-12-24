@@ -104,7 +104,7 @@ export class ScanPage extends LitElement {
     @state() private lastDetect: DetectedQuad | null = null;
     @state() private smoothedQuad: Quad | null = null;
     @state() private editorInitialQuad: Quad | null = null;
-    @state() private editorSource: 'scanner' | 'camera' | 'file' = 'file';
+    @state() private editorSource: 'scanner' | 'camera' | 'file' | 'saved' = 'file';
 
     private stableSince = 0;
     private cooldownUntil = 0;
@@ -364,6 +364,9 @@ export class ScanPage extends LitElement {
 
             this.captured = bytesToBlob(bytes, 'image/jpeg');
             this.editingPageId = pageId;
+            // A photo in the review after an import gets its first real save here. Any other
+            // page was saved before and is kept as it is.
+            this.editorSource = this.importReviewQueue.includes(pageId) ? 'file' : 'saved';
             this.selectedPageId = pageId;
             if (this.importReviewQueue.length > 0) {
                 const pos = this.importReviewQueue.indexOf(pageId);
