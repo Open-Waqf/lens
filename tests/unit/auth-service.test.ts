@@ -37,4 +37,13 @@ describe('AuthService resume bypass tokens', () => {
         AuthService.lock();
         expect((AuthService as any)._isUnlocked).toBe(false);
     });
+
+    it('a pass ends when the app is in front again: the next leave locks (Dec 2026)', () => {
+        AuthService.ignoreNextResumeForExternalAction('share', AuthService.SHARE_BYPASS_TTL_MS);
+        AuthService.lock(); // the share sheet opens
+        expect((AuthService as any)._isUnlocked).toBe(true);
+        AuthService.endExternalActions(); // back in Lens
+        AuthService.lock(); // the user leaves
+        expect((AuthService as any)._isUnlocked).toBe(false);
+    });
 });

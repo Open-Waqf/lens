@@ -351,4 +351,67 @@ test.describe('A. Android app (fake Android bridge) @phone', () => {
         expect((await nativeFiles(page)).filter((f) => /^DATA\/docs\/.+\/pages\//.test(f))).toHaveLength(2);
     });
 
+    const leaveAndReturn = async (page: import('./support/test').Page) => {
+        await fireNative(page, 'App', 'appStateChange', {isActive: false});
+        await fireNative(page, 'App', 'appStateChange', {isActive: true});
+    };
+    const unlocks = async (page: import('./support/test').Page) => (await nativeCalls(page, 'NativeBiometric')).filter((c) => c.method === 'verifyIdentity').length;
+
+    test('A.34 App Lock: leaving while a new page is in the editor keeps that page', async ({page}) => {
+        await enableAppLock(page);
+        await fakeAndroid(page, {pick: ['tests/fixtures/photos/french-invoice.jpg']});
+        await page.goto('/#/scan?new=1');
+        await page.getByRole('button', {name: 'Import a photo'}).click();
+        await expect(page.locator('page-editor')).toBeVisible({timeout: 15_000});
+        await expect(page.getByTestId('editor-loading')).toBeHidden({timeout: 30_000});
+        await leaveAndReturn(page); // back from the file picker
+        const before = await unlocks(page);
+        await leaveAndReturn(page); // the user leaves Lens and comes back
+        await expect.poll(() => unlocks(page)).toBe(before + 1); // it locked, and asked
+        await expect(page.locator('auth-lock')).toHaveCount(0);
+        await expect(page.locator('page-editor')).toBeVisible();
+        await page.getByRole('button', {name: 'Save Scan'}).click();
+        await expect(page.getByTestId('btn-share-pdf')).toBeVisible({timeout: 30_000});
+    });
+
+    test('A.35 App Lock: while locked after a return, the screen behind is covered and cannot be used', async ({page}) => {
+        await enableAppLock(page);
+        await fakeAndroid(page, {scan: [PAGE1]});
+        await scanOnePage(page);
+        await page.evaluate(() => {
+            // From now on the fingerprint fails.
+            const cap = (window as any).Capacitor, orig = cap.nativePromise;
+            cap.nativePromise = (p: string, m: string, o: any) => (p === 'NativeBiometric' && m === 'verifyIdentity' ? Promise.reject(new Error('Authentication failed.')) : orig(p, m, o));
+        });
+        await leaveAndReturn(page); // back from the scanner
+        await leaveAndReturn(page);
+        await expect(page.getByRole('button', {name: 'Unlock'})).toBeVisible();
+        await expect(page.getByTestId('btn-share-pdf')).toBeHidden();
+        expect(await page.evaluate(() => document.querySelector('scan-page')!.closest('[inert]') !== null)).toBe(true);
+    });
+
+    test('A.36 App Lock: after a share, leaving Lens locks it again', async ({page}) => {
+        await enableAppLock(page);
+        await fakeAndroid(page, {scan: [PAGE1]});
+        await scanOnePage(page);
+        await leaveAndReturn(page); // back from the scanner
+        await page.getByTestId('btn-share-pdf').click();
+        await expect.poll(async () => (await nativeCalls(page, 'Share')).length).toBe(1);
+        const before = await unlocks(page);
+        await leaveAndReturn(page); // the share sheet: no lock
+        expect(await unlocks(page)).toBe(before);
+        await leaveAndReturn(page); // the user leaves: lock (before Dec 2026: open for 5 minutes)
+        await expect.poll(() => unlocks(page)).toBe(before + 1);
+    });
+
+    test('A.37 App Lock works with the phone\'s PIN when no fingerprint is set', async ({page}) => {
+        await enableAppLock(page);
+        await fakeAndroid(page, {biometric: {available: false, deviceLock: true}});
+        await page.goto('/#/library');
+        await expect(page.getByRole('heading', {name: 'Library'})).toBeVisible();
+        const prompt = (await nativeCalls(page, 'NativeBiometric')).find((c) => c.method === 'verifyIdentity')!;
+        expect(prompt.options.allowedBiometryTypes).toContain(7); // the phone's PIN, pattern or password
+        expect(prompt.options.title).toBe('Unlock Lens');
+    });
+
 });

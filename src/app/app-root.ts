@@ -2,7 +2,6 @@ import {html, LitElement} from 'lit';
 import {customElement, state} from 'lit/decorators.js';
 import {App} from '@capacitor/app';
 import {Capacitor} from '@capacitor/core';
-import {NativeBiometric} from '@capgo/capacitor-native-biometric'; // FIX: Correct package
 import {settings} from "../services/settings";
 
 import '../pages/scan-page';
@@ -67,6 +66,7 @@ export class AppRoot extends LitElement {
     @state() private hasPwaUpdate = false;
     @state() private hidePwaUpdateBanner = false;
     private pwaApplyUpdate: (() => void) | null = null;
+    private _wasOpen = false; // the app's screens were shown at least once since start
 
     connectedCallback(): void {
         super.connectedCallback();
@@ -85,6 +85,7 @@ export class AppRoot extends LitElement {
         // 2. Listen for App Resume
         App.addListener('appStateChange', async (state) => {
             if (state.isActive) {
+                AuthService.endExternalActions();
                 if (AuthService.isPrompting) return;
 
                 const prefs = await settings.get();
@@ -192,8 +193,7 @@ export class AppRoot extends LitElement {
         if (AuthService.isPrompting) return;
 
         try {
-            const result = await NativeBiometric.isAvailable();
-            if (!result.isAvailable) return;
+            if (!(await AuthService.canUnlock())) return;
 
             // AuthService.promptAuth() now manages its own 'isPrompting' promise
             const success = await AuthService.promptAuth();
@@ -485,13 +485,16 @@ export class AppRoot extends LitElement {
             `;
         }
 
-        if (this._isLocked) {
-            return html`
-                <auth-lock @unlocked=${() => {
-                    this._isLocked = false;
-                    this.requestUpdate();
-                }}></auth-lock>`;
-        }
+        const lock = this._isLocked ? html`
+            <auth-lock @unlocked=${() => {
+                this._isLocked = false;
+                this.requestUpdate();
+            }}></auth-lock>` : null;
+        // At start nothing is drawn behind the lock. A lock that comes later (the app was
+        // left and opened again) covers the screen and keeps it: before Dec 2026 the screen
+        // was thrown away, and a page being edited was lost with it (seen on a phone).
+        if (this._isLocked && !this._wasOpen) return lock;
+        this._wasOpen = true;
 
         if (this.fatal) return this.renderFatal();
 
@@ -499,7 +502,8 @@ export class AppRoot extends LitElement {
         const showNav = r.name !== 'doc' && !(r.name === 'scan' && this.scanStage === 'edit');
 
         return html`
-            <div class="min-h-dvh flex flex-col bg-slate-950">
+            ${lock}
+            <div class="min-h-dvh flex flex-col bg-slate-950" ?inert=${this._isLocked} style=${this._isLocked ? 'visibility:hidden' : ''}>
                 <main class="flex-1 w-full max-w-7xl mx-auto px-4 pt-[env(safe-area-inset-top)] pb-28 relative">
                     ${this.renderStorageRiskBanner()}
                     ${this.renderPersistenceBanner()}

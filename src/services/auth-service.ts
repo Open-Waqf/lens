@@ -1,6 +1,7 @@
-import {NativeBiometric} from '@capgo/capacitor-native-biometric';
+import {BiometryType, NativeBiometric} from '@capgo/capacitor-native-biometric';
 import {Capacitor} from '@capacitor/core';
 import {settings} from './settings';
+import {t} from '../lib/i18n';
 
 const WEBAUTHN_ID_KEY = 'sahifah.webauthn_id';
 
@@ -22,6 +23,28 @@ export class AuthService {
             expiresAt: Date.now() + safeTtl,
             reason,
         });
+    }
+
+    /**
+     * The app is in front again: the external screen (share sheet, picker, scanner) is over,
+     * so its pass is used up. Before Dec 2026 the pass lasted its whole time (5 minutes after
+     * a share): the app could be left and opened again with no lock (seen on a phone).
+     */
+    static endExternalActions() {
+        this._resumeBypassTokens = [];
+    }
+
+    /**
+     * Can this phone unlock Lens: with a fingerprint or face, or with the phone's own PIN,
+     * pattern or password. Before Dec 2026 only a fingerprint counted: with the
+     * fingerprints removed from the phone, a locked library could not be opened at all.
+     */
+    static async canUnlock(): Promise<boolean> {
+        try {
+            return (await NativeBiometric.isAvailable({useFallback: true})).isAvailable;
+        } catch {
+            return false;
+        }
     }
 
     static setIgnoreNextResume(val: boolean) {
@@ -46,8 +69,9 @@ export class AuthService {
     static lock(): void {
         if (this.isPrompting) return;
 
-        // Skip exactly one lock transition for known user-initiated external flows
-        // (share sheet, file picker, export intents). Token auto-expires to avoid leakage.
+        // Leaving for a known external screen (share sheet, file picker, scanner) does not
+        // lock. The pass ends when the app is in front again (endExternalActions), or when
+        // its time runs out.
         if (this._hasActiveResumeBypassToken()) {
             return;
         }
@@ -65,10 +89,10 @@ export class AuthService {
             if (Capacitor.isNativePlatform()) {
                 try {
                     await NativeBiometric.verifyIdentity({
-                        reason: "Access your private Sahifah vault",
-                        title: "Unlock Sahifah",
-                        subtitle: "Authenticate to continue",
-                        description: " "
+                        reason: t('auth.locked_body'),
+                        title: t('auth.prompt_title'),
+                        // Fingerprint or face, and the phone's PIN, pattern or password.
+                        allowedBiometryTypes: [BiometryType.MULTIPLE, BiometryType.DEVICE_CREDENTIAL],
                     });
                     this._isUnlocked = true;
                     return true;
@@ -92,8 +116,7 @@ export class AuthService {
     static async setupAuth(): Promise<boolean> {
         if (Capacitor.isNativePlatform()) {
             try {
-                const result = await NativeBiometric.isAvailable();
-                if (!result.isAvailable) return false;
+                if (!(await this.canUnlock())) return false;
 
                 // Reuse the shared, guarded prompt logic
                 // This ensures _isUnlocked is set and _promptInFlight is handled
