@@ -45,6 +45,7 @@ export class SettingsPage extends LitElement {
 
     @state() private caps = getPlatformCaps();
     @state() private busy = false;
+    @state() private erasing = false;
     @state() private msg: string | null = null;
     @state() private err: string | null = null;
 
@@ -604,6 +605,7 @@ export class SettingsPage extends LitElement {
         if (!ok) return;
 
         this.busy = true;
+        this.erasing = true;
         this.msg = t('settings.nuke_running');
         await this.updateComplete;
         try {
@@ -612,6 +614,7 @@ export class SettingsPage extends LitElement {
         } catch (e) {
             this.msg = t('settings.nuke_failed', {error: String(e)});
             this.busy = false;
+            this.erasing = false;
         }
     }
 
@@ -820,7 +823,7 @@ export class SettingsPage extends LitElement {
             <section id="DangerZone" class="pt-2">
                 <button class="w-full py-3 rounded-xl border border-red-900/50 text-red-300 hover:bg-red-950/30 font-semibold min-h-[48px] disabled:opacity-50"
                         ?disabled=${this.busy} @click=${() => this.nukeEverything()}>
-                    ${this.busy ? t('settings.erasing') : t('settings.erase_everything')}
+                    ${this.erasing ? t('settings.erasing') : t('settings.erase_everything')}
                 </button>
                 <p class="text-xs text-slate-400 px-1 pt-2">${t('settings.erase_all_body')}</p>
             </section>
