@@ -16,9 +16,10 @@ dependency, never something that happens to arrive through another package.
 - `npm audit --omit=dev` lists alerts in **shipped** code. These reach users. Fix them quickly,
   with the full test suite and a check on the phone.
 - `npm audit` (no flag) also lists alerts in **tools**. They run only on your machine with
-  your own files, so they are not urgent. Left today (December 2026), all moderate: css-what
-  under @capacitor/assets (no fix exists), and glob 11 and minimatch under vite-plugin-pwa's
-  workbox-build (the fix is a major glob version that workbox does not support yet). Take the fixes when Dependabot
+  your own files, so they are not urgent. Left today (January 2027), at
+  most high: css-what and domutils under @capacitor/assets (no fix exists for the versions it
+  uses), and glob 11 and minimatch 10 under vite-plugin-pwa's workbox-build (the fix is a major
+  glob version that workbox does not support yet). Take the fixes when Dependabot
   offers them, never with `npm audit fix --force` (it downgrades major versions).
 
 ## Updates (Dependabot)
