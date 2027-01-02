@@ -37,3 +37,39 @@ test('C.4 a page left pending is read at the next start @desktop', async ({page}
     await expect(page.getByTestId('text-panel')).toContainText(/Facture/, {timeout: 10_000});
     await expect(page.locator('doc-page input').first()).toHaveValue(/^Facture/); // named from its text too
 });
+
+test('C.5 pages whose file is missing or damaged say so, and do not stop the others @desktop', async ({page}) => {
+    test.setTimeout(90_000);
+    const photo = fs.readFileSync('tests/fixtures/photos/french-invoice.jpg').toString('base64');
+    await page.addInitScript(() => localStorage.setItem('sahifah.welcomeSeen', '1'));
+    await page.goto('/#/library');
+    await page.evaluate(async (b64) => {
+        const db = await new Promise<IDBDatabase>((resolve) => { const q = indexedDB.open('sahifah-lens'); q.onsuccess = () => resolve(q.result); });
+        await new Promise<void>((resolve) => {
+            const tx = db.transaction(['docs', 'pages'], 'readwrite');
+            for (const id of ['a-gone', 'b-damaged', 'c-good']) {
+                tx.objectStore('docs').put({id, title: id, folder: null, tags: [], pageIds: [`${id}-p`], createdAt: 1, updatedAt: 1});
+                tx.objectStore('pages').put({id: `${id}-p`, docId: id, imagePath: `docs/${id}/pages/p.jpg`, thumbPath: `docs/${id}/thumbs/p.jpg`, width: 0, height: 0, rotation: 0, createdAt: 1, ocrStatus: 'pending'});
+            }
+            tx.oncomplete = () => resolve();
+        });
+        db.close();
+        const docs = await (await navigator.storage.getDirectory!()).getDirectoryHandle('docs', {create: true});
+        for (const [id, bytes] of [['b-damaged', new Uint8Array([1, 2, 3])], ['c-good', Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))]] as const) {
+            const dir = await (await docs.getDirectoryHandle(id, {create: true})).getDirectoryHandle('pages', {create: true});
+            const w = await (await dir.getFileHandle('p.jpg', {create: true})).createWritable();
+            await w.write(bytes);
+            await w.close();
+        }
+    }, photo);
+    await page.goto('/#/doc/a-gone');
+    await page.reload(); // the document is open while its page is tried
+    await page.getByTestId('btn-text').click();
+    await expect(page.getByTestId('ocr-failed')).toBeVisible({timeout: 20_000});
+    await expect(page.getByTestId('ocr-reading')).toBeHidden();
+    const status = () => page.evaluate(() => new Promise<string[]>((resolve) => {
+        const q = indexedDB.open('sahifah-lens');
+        q.onsuccess = () => { const all = q.result.transaction('pages').objectStore('pages').getAll(); all.onsuccess = () => { q.result.close(); resolve(all.result.map((p: any) => p.ocrStatus)); }; };
+    }));
+    await expect.poll(status, {timeout: 40_000}).toEqual(['error', 'error', 'done']);
+});

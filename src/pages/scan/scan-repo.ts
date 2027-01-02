@@ -384,24 +384,27 @@ export class ScanRepo {
         const store = getFileStore();
         for (const p of pending) {
             if (ocrQueue.isActive(p.id)) continue;
-            let bytes: Uint8Array;
-            try {
-                bytes = await store.get(p.imagePath);
-            } catch {
-                await db.pages.update(p.id, {ocrStatus: 'error'}); // the file is gone
-                continue;
-            }
-            let {width, height} = p;
-            if (!width || !height) {
-                // Rebuilt from files: the size is not known yet.
-                const bmp = await createImageBitmap(bytesToBlob(bytes, 'image/jpeg'));
-                width = bmp.width;
-                height = bmp.height;
-                bmp.close();
-                await db.pages.update(p.id, {width, height});
-            }
             const doc = await db.docs.get(p.docId);
             ocrQueue.addJob(p.id, doc?.title || 'Document');
+            let bytes: Uint8Array;
+            let {width, height} = p;
+            try {
+                bytes = await store.get(p.imagePath);
+                if (!width || !height) {
+                    // Rebuilt from files: the size is not known yet.
+                    const bmp = await createImageBitmap(bytesToBlob(bytes, 'image/jpeg'));
+                    width = bmp.width;
+                    height = bmp.height;
+                    bmp.close();
+                    await db.pages.update(p.id, {width, height});
+                }
+            } catch {
+                // The file is gone or damaged. The open document hears it from the queue: until
+                // Jan 2027 it went on saying "reading", and a damaged file stopped all the others.
+                await db.pages.update(p.id, {ocrStatus: 'error'});
+                ocrQueue.completeJob(p.id, false);
+                continue;
+            }
             await this.runBackgroundOcr(p.id, bytes, width, height);
             done++;
         }
