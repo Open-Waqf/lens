@@ -327,34 +327,37 @@ export class DocPage extends LitElement {
         this.folderSuggestions = folders.sort();
 
         const store = getFileStore();
-        // This runs at every OCR step of every page: read only thumbnails not shown yet.
-        const thumbs: Record<string, string> = {};
-        const paths: Record<string, string> = {};
-        const made: string[] = [];
+        // This runs at every OCR step of every page: read only thumbnails not shown yet. Each
+        // one is kept as soon as it is read, also when a newer load has started: that one goes
+        // on from there. Before Jan 2027 it started again, and in a long document on a slow
+        // phone no picture came while the text was being read.
         for (const p of this.pages) {
-            if (this.thumbs[p.id] && this.thumbPaths[p.id] === p.thumbPath) {
-                thumbs[p.id] = this.thumbs[p.id];
-                paths[p.id] = p.thumbPath;
-                continue;
-            }
+            if (this.thumbs[p.id] && this.thumbPaths[p.id] === p.thumbPath) continue;
+            let url: string | null = null;
             try {
                 const bytes = await store.get(p.thumbPath);
-                const url = URL.createObjectURL(bytesToBlob(bytes, detectImageMime(bytes)));
-                made.push(url);
-                thumbs[p.id] = url;
-                paths[p.id] = p.thumbPath;
+                url = URL.createObjectURL(bytesToBlob(bytes, detectImageMime(bytes)));
             } catch {
+                // No picture for this page.
             }
-            if (token !== this.loadToken) break; // a newer load has started, or the page closed
+            const old = this.thumbs[p.id];
+            const replaced = token !== this.loadToken;
+            if (url && (!this.isConnected || (replaced && old))) URL.revokeObjectURL(url);
+            else if (url) {
+                if (old) URL.revokeObjectURL(old);
+                this.thumbPaths[p.id] = p.thumbPath;
+                this.thumbs = {...this.thumbs, [p.id]: url};
+            }
+            if (replaced) return;
         }
-        if (token !== this.loadToken) {
-            for (const u of made) URL.revokeObjectURL(u);
-            return;
+        const shown = new Set(this.pages.map(p => p.id));
+        const gone = Object.keys(this.thumbs).filter(id => !shown.has(id));
+        if (gone.length === 0) return;
+        for (const id of gone) {
+            URL.revokeObjectURL(this.thumbs[id]);
+            delete this.thumbPaths[id];
         }
-        const kept = new Set(Object.values(thumbs));
-        for (const u of Object.values(this.thumbs)) if (!kept.has(u)) URL.revokeObjectURL(u);
-        this.thumbs = thumbs;
-        this.thumbPaths = paths;
+        this.thumbs = Object.fromEntries(Object.entries(this.thumbs).filter(([id]) => shown.has(id)));
     }
 
     private getRawExtractedTextContent(): string {
