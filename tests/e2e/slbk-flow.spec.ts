@@ -1,5 +1,15 @@
 import {expect, test} from './support/test';
 import fs from 'fs';
+import {encryptStream} from '../../src/lib/crypto/pbe';
+
+/** A backup file as Lens writes it, with any files inside. */
+async function slbk(files: Record<string, Uint8Array>, password: string): Promise<Buffer> {
+    const {zipSync} = await import('fflate');
+    const zip = new Blob([new Uint8Array(zipSync(files))]).stream() as ReadableStream<Uint8Array>;
+    const parts: Uint8Array[] = [];
+    for await (const part of encryptStream(zip, password, {docCount: 1})) parts.push(part);
+    return Buffer.concat(parts);
+}
 
 test.beforeEach(async ({page}) => {
     await page.addInitScript(() => {
@@ -13,7 +23,7 @@ test('SLBK export downloads a .slbk file', async ({page}) => {
     const downloadPromise = page.waitForEvent('download');
 
     await page.locator('button:has-text("Export Backup")').click();
-    await page.getByPlaceholder('Password123').fill('secure123');
+    await page.getByPlaceholder('Password').fill('secure123');
     await page.getByRole('button', {name: 'Export', exact: true}).click();
 
     const download = await downloadPromise;
@@ -24,7 +34,7 @@ test('SLBK export downloads a .slbk file', async ({page}) => {
 test('SLBK restore requires password', async ({page}) => {
     const downloadPromise = page.waitForEvent('download');
     await page.locator('button:has-text("Export Backup")').click();
-    await page.getByPlaceholder('Password123').fill('correct123');
+    await page.getByPlaceholder('Password').fill('correct123');
     await page.getByRole('button', {name: 'Export', exact: true}).click();
     const download = await downloadPromise;
     const backupPath = await download.path();
@@ -53,7 +63,7 @@ test('SLBK restore requires password', async ({page}) => {
 test('SLBK restore rejects corrupted backup with specific error and no partial write', async ({page}) => {
     const downloadPromise = page.waitForEvent('download');
     await page.locator('button:has-text("Export Backup")').click();
-    await page.getByPlaceholder('Password123').fill('correct123');
+    await page.getByPlaceholder('Password').fill('correct123');
     await page.getByRole('button', {name: 'Export', exact: true}).click();
     const download = await downloadPromise;
     const backupPath = await download.path();
@@ -100,7 +110,7 @@ test('SLBK restore rejects corrupted backup with specific error and no partial w
 test('SLBK restore rejects unsupported future version backup', async ({page}) => {
     const downloadPromise = page.waitForEvent('download');
     await page.locator('button:has-text("Export Backup")').click();
-    await page.getByPlaceholder('Password123').fill('correct123');
+    await page.getByPlaceholder('Password').fill('correct123');
     await page.getByRole('button', {name: 'Export', exact: true}).click();
     const download = await downloadPromise;
     const backupPath = await download.path();
@@ -125,7 +135,7 @@ test('SLBK restore rejects unsupported future version backup', async ({page}) =>
     await page.getByPlaceholder('Password').fill('correct123');
     await page.getByRole('button', {name: 'Restore', exact: true}).click();
 
-    await expect(page.getByText('Vault file version is not supported.')).toBeVisible({timeout: 10000});
+    await expect(page.getByText('This backup version is not supported.')).toBeVisible({timeout: 10000});
 
     await page.goto('/#/library');
     await expect(page.getByText('No scans yet')).toBeVisible({timeout: 10000});
@@ -135,16 +145,16 @@ for (const [label, metadata] of [['empty metadata', '{}'], ['metadata that is no
     test(`SLBK restore of a damaged backup (${label}) says so clearly and changes nothing`, async ({page}) => {
         // Regression (Nov 2026): a backup without docs/pages lists failed with a raw
         // "Cannot read properties of undefined (reading 'length')".
-        const {zipSync, strToU8} = await import('fflate');
-        const buffer = Buffer.from(zipSync({'metadata.json': strToU8(metadata)}));
+        const {strToU8} = await import('fflate');
+        const buffer = await slbk({'metadata.json': strToU8(metadata)}, 'correct123');
 
         const chooserPromise = page.waitForEvent('filechooser');
         await page.locator('text=Restore Backup').click();
-        await (await chooserPromise).setFiles({name: 'damaged.zip', mimeType: 'application/zip', buffer});
-        // A plain .zip backup has no password: leave the field empty.
+        await (await chooserPromise).setFiles({name: 'damaged.slbk', mimeType: 'application/octet-stream', buffer});
+        await page.getByPlaceholder('Password').fill('correct123');
         await page.getByRole('button', {name: 'Restore', exact: true}).click({timeout: 10000});
 
-        await expect(page.getByText('Invalid backup: missing metadata.', {exact: false})).toBeVisible({timeout: 10000});
+        await expect(page.getByText('This is not a Lens backup, or it is damaged.', {exact: false})).toBeVisible({timeout: 10000});
         await expect(page.getByText(/Cannot read properties|JSON|Unexpected token/)).toHaveCount(0);
         await expect(page.getByRole('button', {name: 'Add to my library'})).toHaveCount(0);
     });
@@ -171,8 +181,8 @@ test('SLBK restore refuses a backup cut off between two pages, and changes nothi
     await expect(page.getByText('No scans yet')).toBeVisible({timeout: 10_000});
 });
 
-test('A plain zip backup that lists a page it does not contain is refused', async ({page}) => {
-    const {zipSync, strToU8} = await import('fflate');
+test('A backup that lists a page it does not contain is refused', async ({page}) => {
+    const {strToU8} = await import('fflate');
     const meta = {
         docs: [{id: 'd1', title: 'Half', folder: null, tags: [], createdAt: 1, updatedAt: 1, pageIds: ['p1', 'p2']}],
         pages: [
@@ -180,17 +190,34 @@ test('A plain zip backup that lists a page it does not contain is refused', asyn
             {id: 'p2', docId: 'd1', imagePath: 'docs/d1/pages/p2.jpg', thumbPath: 'docs/d1/thumbs/p2.jpg', width: 1, height: 1, rotation: 0, createdAt: 1},
         ],
     };
-    const buffer = Buffer.from(zipSync({
+    const buffer = await slbk({
         'metadata.json': strToU8(JSON.stringify(meta)),
         'docs/d1/pages/p1.jpg': new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
         'docs/d1/thumbs/p1.jpg': new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
-    }));
+    }, 'correct123');
     const chooserPromise = page.waitForEvent('filechooser');
     await page.locator('text=Restore Backup').click();
-    await (await chooserPromise).setFiles({name: 'half.zip', mimeType: 'application/zip', buffer});
+    await (await chooserPromise).setFiles({name: 'half.slbk', mimeType: 'application/octet-stream', buffer});
+    await page.getByPlaceholder('Password').fill('correct123');
     await page.getByRole('button', {name: 'Restore', exact: true}).click({timeout: 10_000});
     await page.getByRole('button', {name: 'Add to my library'}).click({timeout: 10_000});
     await expect(page.getByText(/incomplete: 1 of 2 pages/)).toBeVisible({timeout: 10_000});
     await page.goto('/#/library');
     await expect(page.getByText('No scans yet')).toBeVisible();
 });
+
+// A plain zip is not encrypted and not signed: anyone can make one. Lens only ever gave out
+// .slbk files, so since Jan 2027 it only reads those.
+for (const password of ['', 'anything']) {
+    test(`A plain zip is refused ${password ? 'with' : 'without'} a password`, async ({page}) => {
+        const {zipSync, strToU8} = await import('fflate');
+        const doc = {id: 'd1', title: 'Planted', folder: null, tags: [], createdAt: 1, updatedAt: 1, pageIds: []};
+        const buffer = Buffer.from(zipSync({'metadata.json': strToU8(JSON.stringify({docs: [doc], pages: []}))}));
+        await expect(page.locator('#restore-input')).toHaveAttribute('accept', '.slbk');
+        await page.locator('#restore-input').setInputFiles({name: 'plain.zip', mimeType: 'application/zip', buffer});
+        await page.getByPlaceholder('Password').fill(password);
+        await page.getByRole('button', {name: 'Restore', exact: true}).click();
+        await expect(page.getByText(password ? 'This is not a Lens backup, or it is damaged.' : 'Password is required for .slbk backups.')).toBeVisible({timeout: 10_000});
+        await expect(page.getByRole('button', {name: 'Add to my library'})).toHaveCount(0);
+    });
+}

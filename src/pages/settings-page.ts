@@ -29,14 +29,13 @@ import {hasIndexLossRiskFlag, runStorageHealthProbe} from '../services/storage-h
 import {rebuildLibraryIndexFromFiles} from '../services/rebuild-index';
 import {type BackupMetadata, IncompleteBackupError, InvalidBackupError, restoreFromZipStream} from '../services/restore-stream';
 import {getPersistenceStatus, type PersistenceStatus} from '../services/storage-persistence';
-import {peekStream, pickedFileStream} from '../services/picked-file';
+import {pickedFileStream} from '../services/picked-file';
 import {syncPrivacyScreen} from '../services/privacy-screen';
 import type {DocRecord, PageRecord} from '../domain/types';
 
 import type {RestoreMode} from '../services/restore-stream';
 import {ScanRepo} from './scan/scan-repo';
 
-const magicLength = 4;
 
 @customElement('settings-page')
 export class SettingsPage extends LitElement {
@@ -379,7 +378,7 @@ export class SettingsPage extends LitElement {
     }
 
     /**
-     * Unpack a backup stream (plain zip, or the decrypted .slbk) into the library.
+     * Unpack a backup stream (the decrypted .slbk) into the library.
      * metadata.json comes first; the user picks add or replace before any file is written.
      * The library's database is not touched until the whole backup has arrived intact: a
      * corrupt or truncated file (found only at its end) must never leave the user with
@@ -495,7 +494,7 @@ export class SettingsPage extends LitElement {
                 AuthService.ignoreNextResumeForExternalAction('restore-file-picker-native', 120_000);
                 const result = await FilePicker.pickFiles({
                     limit: 1,
-                    types: ['application/zip', 'application/octet-stream', '.slbk', '.zip'],
+                    types: ['application/octet-stream', '.slbk'],
                     // Only the file's address: it is read piece by piece (see picked-file.ts).
                     readData: false
                 });
@@ -543,22 +542,14 @@ export class SettingsPage extends LitElement {
                 return;
             }
             const password = pw.trim();
+            if (!password) throw new Error(t('settings.restore_password_required'));
 
             this.msg = t('settings.decrypting_stream');
             this.requestUpdate();
 
-            let stream = file instanceof Blob ? file.stream() : await file.open();
-            if (!password) {
-                const peeked = await peekStream(stream, magicLength);
-                stream = peeked.stream;
-                if (new TextDecoder().decode(peeked.head) === 'SLBK') {
-                    void stream.cancel();
-                    throw new Error(t('settings.restore_password_required'));
-                }
-            }
-            // Encrypted: decrypt chunk by chunk. Plain zip: read as it is. Either way the
-            // backup is unpacked as it streams, never held whole (see restore-stream.ts).
-            await this.restoreFromStream(password ? decryptStream(stream, password) : stream);
+            // Decrypted and unpacked as it streams, never held whole (see restore-stream.ts).
+            const stream = file instanceof Blob ? file.stream() : await file.open();
+            await this.restoreFromStream(decryptStream(stream, password));
 
             this.msg = t('settings.restore_complete');
 
@@ -742,7 +733,7 @@ export class SettingsPage extends LitElement {
                         <div class="text-xs text-slate-400">${t('settings.restore_backup_desc')}</div>
                     </div>
                     ${!this.caps.isCapacitor ? html`
-                        <input id="restore-input" class="hidden" type="file" accept=".slbk,.zip,application/zip" ?disabled=${this.busy}
+                        <input id="restore-input" class="hidden" type="file" accept=".slbk" ?disabled=${this.busy}
                                @click=${(e: Event) => e.stopPropagation()}
                                @change=${(e: Event) => {
                                    const input = e.target as HTMLInputElement;
