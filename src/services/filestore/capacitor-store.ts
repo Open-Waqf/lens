@@ -1,3 +1,4 @@
+import {noteFileWritten} from '../session-state';
 import {Directory, Filesystem} from '@capacitor/filesystem';
 import type {FileStore} from './opfs-store'; // Ensure this path is correct
 import {base64ToBytes, bytesToBase64} from '../../lib/bytes';
@@ -5,6 +6,7 @@ import {base64ToBytes, bytesToBase64} from '../../lib/bytes';
 export class CapacitorFileStore implements FileStore {
 
     async put(path: string, bytes: Uint8Array, _mime: string): Promise<void> {
+        noteFileWritten(path);
         // 1. Convert to Base64 (Fast, Non-blocking)
         const data = await bytesToBase64(bytes);
 

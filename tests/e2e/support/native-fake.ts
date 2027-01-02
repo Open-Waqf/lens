@@ -23,6 +23,8 @@ export type FakeAndroidOptions = {
     pick?: string[];
     /** Share to Lens: files another app shared with Lens before it started (local file paths). */
     share?: string[];
+    /** Photos left out of that share because of the page limit (counted by the Android side). */
+    shareTooMany?: number;
     /** Picked files whose bytes cannot be read (gone, or a cloud file that does not load). */
     pickUnreadable?: string[];
     /** Biometric hardware present (default true) and whether the fingerprint matches (default true). */
@@ -194,7 +196,7 @@ export async function fakeAndroid(page: Page, options: FakeAndroidOptions = {}) 
                 case 'ShareIn.take': {
                     const items = sharePending;
                     sharePending = [];
-                    return {items, refused: 0};
+                    return {items, refused: 0, tooMany: options.shareTooMany || 0};
                 }
                 case 'Share.share':
                     if (options.shareCancel) throw new Error('Share canceled');

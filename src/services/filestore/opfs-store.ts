@@ -1,3 +1,4 @@
+import {noteFileWritten} from '../session-state';
 import {toArrayBuffer} from '../../lib/bytes';
 
 export interface FileStore {
@@ -55,6 +56,7 @@ async function ensureDir(
 
 export class OPFSFileStore implements FileStore {
     async put(path: string, bytes: Uint8Array, _mime: string): Promise<void> {
+        noteFileWritten(path);
         const root = await getRootDir();
         const parts = splitPath(path);
         const fileName = parts.pop();

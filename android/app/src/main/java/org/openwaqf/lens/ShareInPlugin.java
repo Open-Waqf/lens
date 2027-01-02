@@ -30,10 +30,19 @@ public class ShareInPlugin extends Plugin {
 
     private final ArrayList<Uri> pending = new ArrayList<>();
     private int refused = 0;
+    private int tooMany = 0;
 
     @Override
     public void load() {
-        if (!restored) read(getActivity().getIntent());
+        Intent start = getActivity().getIntent();
+        if (!restored) {
+            read(start);
+        } else if (start != null) {
+            // Capacitor hands the start intent to handleOnNewIntent as well, right after this:
+            // without its share, the same photos are not imported a second time.
+            start.setAction(Intent.ACTION_MAIN);
+            start.removeExtra(Intent.EXTRA_STREAM);
+        }
     }
 
     @Override
@@ -67,17 +76,19 @@ public class ShareInPlugin extends Plugin {
         intent.removeExtra(Intent.EXTRA_STREAM);
 
         pending.clear();
+        tooMany = 0;
         refused = uris.isEmpty() ? 1 : 0; // text or something else that is not a file
         for (Uri uri : uris) {
             // Only addresses another app lends us. Never a file path: a path could point
             // into Lens's own private folder.
-            if (uri != null && "content".equals(uri.getScheme()) && pending.size() < MAX) pending.add(uri);
-            else refused++;
+            if (uri == null || !"content".equals(uri.getScheme())) refused++;
+            else if (pending.size() < MAX) pending.add(uri);
+            else tooMany++;
         }
         return true;
     }
 
-    /** The photos waiting to be opened, once. { items: [{uri, mimeType}], refused } */
+    /** The photos waiting to be opened, once. { items: [{uri, mimeType}], refused, tooMany } */
     @PluginMethod
     public synchronized void take(PluginCall call) {
         JSArray items = new JSArray();
@@ -94,8 +105,10 @@ public class ShareInPlugin extends Plugin {
         JSObject out = new JSObject();
         out.put("items", items);
         out.put("refused", refused);
+        out.put("tooMany", tooMany);
         pending.clear();
         refused = 0;
+        tooMany = 0;
         call.resolve(out);
     }
 }

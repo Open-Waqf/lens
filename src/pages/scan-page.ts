@@ -210,8 +210,21 @@ export class ScanPage extends LitElement {
 
     private onHashChange = () => {
         const h = location.hash || '';
-        if (h.startsWith('#/scan')) void this.loadMode();
+        if (!h.startsWith('#/scan')) return;
+        if (this.importing) this.forgetScanRequest(); // the import ends first
+        else void this.loadMode();
     };
+
+    /** Photos are being added to a document. app-root asks this before it opens a shared photo. */
+    importing = false;
+
+    /**
+     * "+" opens the scanner through the address (scan=1). Once that is done the address must
+     * not stay the same: a second tap on "+" would change nothing, and do nothing.
+     */
+    private forgetScanRequest() {
+        history.replaceState(null, '', location.hash.replace(/([?&])scan=1(&|$)/, (_m, a, b) => (b ? a : '')));
+    }
 
     // The scanner was opened by arriving here, not by a tap on this screen.
     private autoLaunched = false;
@@ -263,6 +276,7 @@ export class ScanPage extends LitElement {
             // scan=1). The scan screen before it only held one button: a tap for nothing.
             // Any other way onto this screen just shows it (Nov 2026).
             this.autoLaunched = true;
+            this.forgetScanRequest();
             setTimeout(() => void this.invokeNativeScanner(), 0);
         }
     }
@@ -805,6 +819,7 @@ export class ScanPage extends LitElement {
 
     /** `unread`: photos of the same pick that could not even be read (counted in the message). */
     private async batchImport(files: File[], source: 'scanner' | 'file' = 'file', unread = 0): Promise<void> {
+        this.importing = true;
         this.busy = true;
         this.error = null;
         try {
@@ -882,13 +897,16 @@ export class ScanPage extends LitElement {
                 this.importReviewQueue = importedPageIds.slice();
                 this.importReviewTotal = importedPageIds.length;
                 this.importReviewIndex = 1;
+                const note = this.error;
                 await this.openExistingPageInEditor(importedPageIds[0]);
+                if (note) showToast(note, 'error', 8000); // the editor has no place for it
             } else {
                 this.session.setStage(this.camera.isRunning ? 'camera' : 'idle');
             }
         } catch (e) {
             this.error = toUserErrorMessage(e);
         } finally {
+            this.importing = false;
             this.busy = false;
         }
     }

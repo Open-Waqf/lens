@@ -1,5 +1,6 @@
 import {deleteOrphanStorageFiles, findOrphanStorageFiles} from './storage-audit';
 import {runStorageHealthProbe} from './storage-health';
+import {wasWrittenThisSession} from './session-state';
 
 /**
  * Deletes files no document points to. It checks the library itself first, every time: when
@@ -9,7 +10,8 @@ import {runStorageHealthProbe} from './storage-health';
  */
 export async function garbageCollectOpfsDocs(): Promise<number> {
     if ((await runStorageHealthProbe()).possibleIndexLoss) return 0;
-    const orphans = await findOrphanStorageFiles();
+    // Not a page that is being saved right now: its file comes first, its record after.
+    const orphans = (await findOrphanStorageFiles()).filter(path => !wasWrittenThisSession(path));
     if (orphans.length === 0) return 0;
     return await deleteOrphanStorageFiles(orphans);
 }

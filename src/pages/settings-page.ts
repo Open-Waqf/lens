@@ -30,6 +30,8 @@ import {rebuildLibraryIndexFromFiles} from '../services/rebuild-index';
 import {type BackupMetadata, IncompleteBackupError, InvalidBackupError, restoreFromZipStream} from '../services/restore-stream';
 import {getPersistenceStatus, type PersistenceStatus} from '../services/storage-persistence';
 import {pickedFileStream} from '../services/picked-file';
+import {onBack} from '../services/back-button';
+import {isRestoring, setRestoring} from '../services/session-state';
 import {syncPrivacyScreen} from '../services/privacy-screen';
 import type {DocRecord, PageRecord} from '../domain/types';
 
@@ -77,6 +79,7 @@ export class SettingsPage extends LitElement {
 
     async connectedCallback() {
         super.connectedCallback();
+        this.removeBackHandler = onBack(() => isRestoring()); // Back waits for the restore
         window.addEventListener('sahifah-locale-changed', this.onLocaleChanged as EventListener);
         await this._refreshSettings();
         this.lastBackupDate = Number(localStorage.getItem('sahifah.lastBackup')) || null;
@@ -88,7 +91,10 @@ export class SettingsPage extends LitElement {
         }
     }
 
+    private removeBackHandler: (() => void) | null = null;
+
     disconnectedCallback() {
+        this.removeBackHandler?.();
         window.removeEventListener('sahifah-locale-changed', this.onLocaleChanged as EventListener);
         super.disconnectedCallback();
     }
@@ -411,6 +417,7 @@ export class SettingsPage extends LitElement {
                 const mode = await this.askRestoreMode(m.docs.length);
                 // Left while the question was open: nothing was written, so nothing is changed.
                 if (!mode || !this.isConnected) return null;
+                setRestoring(true);
                 before = await storedFilesBefore();
                 this.backupTotal = m.pages.length * 2 + m.docs.length;
                 this.msg = t('settings.unpacking_library');
@@ -565,7 +572,11 @@ export class SettingsPage extends LitElement {
 
             // Decrypted and unpacked as it streams, never held whole (see restore-stream.ts).
             const stream = file instanceof Blob ? file.stream() : await file.open();
-            await this.restoreFromStream(decryptStream(stream, password));
+            try {
+                await this.restoreFromStream(decryptStream(stream, password));
+            } finally {
+                setRestoring(false);
+            }
 
             this.msg = t('settings.restore_complete');
 

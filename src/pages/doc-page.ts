@@ -125,9 +125,13 @@ export class DocPage extends LitElement {
         });
     }
 
+    /** A corrected text that is not saved yet. */
+    get hasUnsavedText(): boolean {
+        return this.editingCorrectedText && this.correctedTextDraft.trim() !== this.getExtractedTextContent().trim();
+    }
+
     private async leaveTextEditing(): Promise<void> {
-        const changed = this.correctedTextDraft.trim() !== this.getExtractedTextContent().trim();
-        if (changed && !(await this.askDiscard())) return;
+        if (this.hasUnsavedText && !(await this.askDiscard())) return;
         this.editingCorrectedText = false;
     }
 

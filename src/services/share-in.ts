@@ -5,7 +5,7 @@ import {pickedFileToBlob} from './picked-file';
 // The Android side (ShareInPlugin.java) keeps only the addresses. The bytes are read here.
 
 type ShareInPlugin = {
-    take(): Promise<{items: Array<{uri: string; mimeType?: string}>; refused: number}>;
+    take(): Promise<{items: Array<{uri: string; mimeType?: string}>; refused: number; tooMany?: number}>;
     addListener(event: 'shared', handler: () => void): Promise<PluginListenerHandle>;
 };
 
@@ -17,6 +17,8 @@ export type SharedPhotos = {
     refused: number;
     /** Photos that could not be read. */
     unread: number;
+    /** Files left out because one document has a page limit. */
+    tooMany: number;
 };
 
 /**
@@ -36,9 +38,9 @@ export function photoKind(head: Uint8Array): {type: string; ext: string} | null 
 /** The photos another app shared with Lens, once. null: nothing was shared. */
 export async function takeSharedPhotos(): Promise<SharedPhotos | null> {
     if (!Capacitor.isNativePlatform()) return null;
-    const {items, refused} = await ShareIn.take();
-    if (!items.length && !refused) return null;
-    const out: SharedPhotos = {files: [], refused, unread: 0};
+    const {items, refused, tooMany = 0} = await ShareIn.take();
+    if (!items.length && !refused && !tooMany) return null;
+    const out: SharedPhotos = {files: [], refused, unread: 0, tooMany};
     for (const [i, item] of items.entries()) {
         try {
             const blob = await pickedFileToBlob({path: item.uri});

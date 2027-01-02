@@ -27,7 +27,8 @@ import {showToast} from "../components/toast-notification";
 import {hasIndexLossRiskFlag, runStorageHealthProbe} from '../services/storage-health';
 import {i18n, t} from '../lib/i18n';
 import {db} from '../services/db';
-import type {ScanStage} from '../pages/scan/scan-session-state';
+import {MAX_PAGES_PER_BATCH, type ScanStage} from '../pages/scan/scan-session-state';
+import {isRestoring} from '../services/session-state';
 
 type Route =
     | { name: 'library' }
@@ -125,6 +126,7 @@ export class AppRoot extends LitElement {
         document.addEventListener('visibilitychange', this._onVisibilityChange);
 
         if (!location.hash) location.hash = '#/library';
+        this._hashBefore = location.hash;
         this.updateSeoMeta();
         this.hasStorageRisk = hasIndexLossRiskFlag();
         this.hidePersistBanner = localStorage.getItem(STORAGE_BANNER_DISMISS_KEY) === '1';
@@ -247,7 +249,16 @@ export class AppRoot extends LitElement {
         }
     }
 
+    private _hashBefore = '';
+
     private _onHash = () => {
+        if (isRestoring()) {
+            // A restore that replaces the library must not run behind another screen: a page
+            // saved there would be lost (Jan 2027).
+            if (location.hash !== this._hashBefore) history.replaceState(null, '', this._hashBefore);
+            return;
+        }
+        this._hashBefore = location.hash;
         this.route = parseHash();
         void this._checkHasDocs();
         if (this.route.name !== 'scan') this.scanStage = 'idle';
@@ -279,16 +290,23 @@ export class AppRoot extends LitElement {
             this._sharePending = false;
             const shared = await takeSharedPhotos();
             if (!shared) return;
-            if (this.querySelector('page-editor')) {
-                // A page is open in the editor: it is not thrown away for the shared photo.
+            const scan = this.querySelector('scan-page') as (HTMLElement & {openPending(): Promise<void>; importing: boolean}) | null;
+            if (isRestoring() || scan?.importing) {
+                showToast(t('share_in.still_working'), 'info', 6000);
+                return;
+            }
+            const doc = this.querySelector('doc-page') as (HTMLElement & {hasUnsavedText: boolean}) | null;
+            if (this.querySelector('page-editor') || doc?.hasUnsavedText) {
+                // A page is open in the editor, or a text is being corrected: it is not thrown
+                // away for the shared photo.
                 showToast(t('share_in.finish_first'), 'info', 6000);
                 return;
             }
-            if (shared.refused > 0) showToast(t('share_in.photos_only'), 'error', 6000);
+            if (shared.tooMany > 0) showToast(t('share_in.too_many', {count: shared.tooMany, max: MAX_PAGES_PER_BATCH}), 'error', 8000);
+            else if (shared.refused > 0) showToast(t('share_in.photos_only'), 'error', 6000);
             else if (shared.unread > 0 && shared.files.length === 0) showToast(t('share_in.unreadable'), 'error', 6000);
             if (shared.files.length === 0) return;
             setPendingImport(shared.files, shared.unread);
-            const scan = this.querySelector('scan-page') as (HTMLElement & {openPending(): Promise<void>}) | null;
             if (scan) await scan.openPending();
             else location.hash = '#/scan?new=1';
         } catch (e) {
@@ -573,7 +591,8 @@ export class AppRoot extends LitElement {
         if (this._isLocked && !this._wasOpen) return lock;
         this._wasOpen = true;
 
-        if (this.fatal) return this.renderFatal();
+        // The lock first: the error screen can erase everything (Jan 2027).
+        if (this.fatal) return lock ?? this.renderFatal();
 
         const r = this.route;
         const showNav = r.name !== 'doc' && !(r.name === 'scan' && this.scanStage === 'edit');
