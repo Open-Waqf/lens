@@ -1,4 +1,4 @@
-import {deleteOrphanStorageFiles, findOrphanStorageFiles} from './storage-audit';
+import {deleteOrphanStorageFiles, findRemovableFiles} from './storage-audit';
 import {runStorageHealthProbe} from './storage-health';
 import {wasWrittenThisSession} from './session-state';
 
@@ -11,7 +11,7 @@ import {wasWrittenThisSession} from './session-state';
 export async function garbageCollectOpfsDocs(): Promise<number> {
     if ((await runStorageHealthProbe()).possibleIndexLoss) return 0;
     // Not a page that is being saved right now: its file comes first, its record after.
-    const orphans = (await findOrphanStorageFiles()).filter(path => !wasWrittenThisSession(path));
+    const orphans = (await findRemovableFiles()).filter(path => !wasWrittenThisSession(path));
     if (orphans.length === 0) return 0;
     return await deleteOrphanStorageFiles(orphans);
 }

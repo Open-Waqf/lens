@@ -1,7 +1,7 @@
 import {Capacitor} from '@capacitor/core';
 import {Directory, Filesystem} from '@capacitor/filesystem';
 import {db} from './db';
-import {opfsListFiles, opfsRemoveEntry} from './filestore/opfs-store';
+import {opfsLastModified, opfsListFiles, opfsRemoveEntry} from './filestore/opfs-store';
 
 async function listNativeFilesRecursive(rootPath: string): Promise<string[]> {
     const out: string[] = [];
@@ -81,6 +81,24 @@ export async function findOrphanStorageFiles(): Promise<string[]> {
 
     const knownPaths = await getKnownPaths();
     return files.filter(path => path.startsWith('docs/') && !knownPaths.has(path));
+}
+
+const RECENT_MS = 60 * 60 * 1000;
+
+/**
+ * The files a clean-up may delete. On the website the app can be open in a second tab that is
+ * saving a page or restoring a backup: its files come first, their records after. A file
+ * younger than an hour is left alone; a true leftover is found at a later start (Jan 2027).
+ */
+export async function findRemovableFiles(): Promise<string[]> {
+    const orphans = await findOrphanStorageFiles();
+    if (Capacitor.isNativePlatform()) return orphans; // one window only: session-state.ts covers it
+    const out: string[] = [];
+    for (const path of orphans) {
+        const written = await opfsLastModified(path);
+        if (written !== null && Date.now() - written > RECENT_MS) out.push(path);
+    }
+    return out;
 }
 
 /** The files on the device before a restore: all of them, and those no document points to. */

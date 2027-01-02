@@ -22,7 +22,7 @@ import {toUserErrorMessage} from '../lib/user-error';
 import {mapRestoreError} from '../lib/restore-error';
 import {safeBackupPath} from '../lib/backup-path';
 import {checkBackupRecords} from '../lib/backup-records';
-import {deleteOrphanStorageFiles, findOrphanStorageFiles, removeFailedRestoreFiles, removeReplacedLibraryFiles, storedFilesBefore, type StoredFilesBefore} from '../services/storage-audit';
+import {deleteOrphanStorageFiles, findRemovableFiles, removeFailedRestoreFiles, removeReplacedLibraryFiles, storedFilesBefore, type StoredFilesBefore} from '../services/storage-audit';
 
 import {CapacitorFileStore} from "../services/filestore/capacitor-store";
 import {hasIndexLossRiskFlag, runStorageHealthProbe} from '../services/storage-health';
@@ -477,7 +477,7 @@ export class SettingsPage extends LitElement {
         this.err = null;
         this.msg = null;
         try {
-            const orphans = await findOrphanStorageFiles();
+            const orphans = await findRemovableFiles();
             this.storageAuditFound = orphans.length;
             this.storageAuditDeleted = 0;
             if (orphans.length === 0) {

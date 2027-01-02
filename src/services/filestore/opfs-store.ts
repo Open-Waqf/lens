@@ -131,6 +131,17 @@ export async function opfsRemoveEntry(path: string, opts?: { recursive?: boolean
     }
 }
 
+/** When a file was last written, in milliseconds, or null when it cannot be read. */
+export async function opfsLastModified(path: string): Promise<number | null> {
+    try {
+        const parts = splitPath(path);
+        const dir = await ensureDir(await getRootDir(), parts.slice(0, -1), false);
+        return (await (await dir.getFileHandle(parts[parts.length - 1])).getFile()).lastModified;
+    } catch {
+        return null;
+    }
+}
+
 export async function opfsRemoveTree(prefixDir: string): Promise<void> {
     await opfsRemoveEntry(prefixDir, {recursive: true});
 }

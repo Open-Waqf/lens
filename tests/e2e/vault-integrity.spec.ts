@@ -3,6 +3,8 @@ import {expect, test} from './support/test';
 test.beforeEach(async ({page}) => {
     await page.addInitScript(() => {
         window.localStorage.setItem('sahifah.welcomeSeen', '1');
+        const now = Date.now; // two hours later: the clean-up leaves files younger than an hour alone
+        Date.now = () => now() + 2 * 60 * 60 * 1000;
         (window as any).Capacitor = {isNativePlatform: () => false, platform: 'web'};
     });
     await page.goto('/#/settings');
