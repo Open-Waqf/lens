@@ -83,6 +83,29 @@ export async function findOrphanStorageFiles(): Promise<string[]> {
     return files.filter(path => path.startsWith('docs/') && !knownPaths.has(path));
 }
 
+/** The files on the device before a restore: all of them, and those no document points to. */
+export type StoredFilesBefore = {all: Set<string>; unlinked: Set<string>};
+
+export async function storedFilesBefore(): Promise<StoredFilesBefore> {
+    return {all: new Set(await listStoredDocFiles()), unlinked: new Set(await findOrphanStorageFiles())};
+}
+
+/** After a restore that failed: removes the files it wrote, never one that was there before. */
+export async function removeFailedRestoreFiles(written: Set<string>, before: StoredFilesBefore): Promise<void> {
+    const orphans = await findOrphanStorageFiles();
+    await deleteOrphanStorageFiles(orphans.filter(path => written.has(path) && !before.all.has(path)));
+}
+
+/**
+ * After "Replace my library": removes the files of the library that was replaced. Files that
+ * no document pointed to before the restore are left alone: they can be the pages of a lost
+ * list. The clean-up at start decides about those (opfs-gc.ts).
+ */
+export async function removeReplacedLibraryFiles(before: StoredFilesBefore): Promise<void> {
+    const orphans = await findOrphanStorageFiles();
+    await deleteOrphanStorageFiles(orphans.filter(path => !before.unlinked.has(path)));
+}
+
 async function removeStorageFile(path: string): Promise<boolean> {
     if (Capacitor.isNativePlatform()) {
         try {

@@ -141,8 +141,8 @@ export class AppRoot extends LitElement {
         })();
 
         const runGC = async () => {
-            if (this.hasStorageRisk || hasIndexLossRiskFlag()) return;
             try {
+                // Checks first that the list of documents is not lost (see opfs-gc.ts).
                 const cleaned = await garbageCollectOpfsDocs();
                 if (cleaned > 0) {
                     showToast(t('storage.audit.auto_cleaned', {count: cleaned}), 'info');

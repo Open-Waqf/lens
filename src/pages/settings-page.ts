@@ -22,7 +22,7 @@ import {toUserErrorMessage} from '../lib/user-error';
 import {mapRestoreError} from '../lib/restore-error';
 import {safeBackupPath} from '../lib/backup-path';
 import {checkBackupRecords} from '../lib/backup-records';
-import {deleteOrphanStorageFiles, findOrphanStorageFiles} from '../services/storage-audit';
+import {deleteOrphanStorageFiles, findOrphanStorageFiles, removeFailedRestoreFiles, removeReplacedLibraryFiles, storedFilesBefore, type StoredFilesBefore} from '../services/storage-audit';
 
 import {CapacitorFileStore} from "../services/filestore/capacitor-store";
 import {hasIndexLossRiskFlag, runStorageHealthProbe} from '../services/storage-health';
@@ -383,22 +383,34 @@ export class SettingsPage extends LitElement {
      * The library's database is not touched until the whole backup has arrived intact: a
      * corrupt or truncated file (found only at its end) must never leave the user with
      * less than before. Page files are written as they stream; if the restore fails, the
-     * ones written are orphans and the storage check removes them.
+     * ones it wrote are removed again.
      */
     private async restoreFromStream(chunks: AsyncIterable<Uint8Array> | ReadableStream<Uint8Array>): Promise<void> {
         const store = getFileStore();
         let meta: BackupMetadata | null = null;
         const received = new Set<string>();
+        const written = new Set<string>();
+        let before = null as StoredFilesBefore | null;
         this.backupTotal = 0;
         this.backupProgress = 0;
 
-        const result = await restoreFromZipStream(chunks, {
+        const cleanUpFailed = async () => {
+            if (!before) return; // nothing was written yet
+            try {
+                await removeFailedRestoreFiles(written, before);
+            } catch {
+                // The storage check at the next start will retry.
+            }
+        };
+        const unpack = () => restoreFromZipStream(chunks, {
             onMetadata: async (m) => {
                 const checked = checkBackupRecords(m.docs as DocRecord[], m.pages as PageRecord[]);
                 if (!checked) throw new InvalidBackupError();
                 meta = checked;
                 const mode = await this.askRestoreMode(m.docs.length);
-                if (!mode) return null;
+                // Left while the question was open: nothing was written, so nothing is changed.
+                if (!mode || !this.isConnected) return null;
+                before = await storedFilesBefore();
                 this.backupTotal = m.pages.length * 2 + m.docs.length;
                 this.msg = t('settings.unpacking_library');
                 this.requestUpdate();
@@ -407,6 +419,7 @@ export class SettingsPage extends LitElement {
             onFile: async (path, bytes) => {
                 try {
                     const safe = safeBackupPath(path);
+                    written.add(safe);
                     await store.put(safe, bytes, 'image/jpeg');
                     received.add(safe);
                     this.backupProgress++;
@@ -416,22 +429,24 @@ export class SettingsPage extends LitElement {
                 }
             },
         });
+        let result: Awaited<ReturnType<typeof unpack>>;
+        try {
+            result = await unpack();
+        } catch (e) {
+            await cleanUpFailed();
+            throw e;
+        }
         if (!result.mode || !meta) return; // cancelled: nothing was changed
 
         const data = meta as BackupMetadata;
         // The backup format has no end marker, and a zip is read entry by entry: a file cut
         // off at a chunk boundary looks complete. So the backup is only as complete as its
         // own list: every page listed must have arrived, or nothing is written to the
-        // library (the page files already written are orphans; the storage check removes
-        // them). Found in the Nov 2026 deep dive.
+        // library (the page files already written are removed again). Found in the Nov 2026 deep dive.
         const listed = (data.pages as PageRecord[]).map(p => p.imagePath).filter(Boolean);
         const missing = listed.filter(p => !received.has(p)).length;
         if (missing > 0) {
-            try {
-                await deleteOrphanStorageFiles(await findOrphanStorageFiles());
-            } catch {
-                // The storage check at the next start will retry.
-            }
+            await cleanUpFailed();
             throw new IncompleteBackupError(missing, listed.length);
         }
         await db.transaction('rw', db.docs, db.pages, async () => {
@@ -442,10 +457,10 @@ export class SettingsPage extends LitElement {
             for (const doc of data.docs as DocRecord[]) await db.docs.put(doc);
             for (const page of data.pages as PageRecord[]) await db.pages.put(page);
         });
-        if (result.mode === 'replace') {
+        if (result.mode === 'replace' && before) {
             // The old library's page files are no longer referenced: remove them now.
             try {
-                await deleteOrphanStorageFiles(await findOrphanStorageFiles());
+                await removeReplacedLibraryFiles(before);
             } catch (e) {
                 console.warn('Cleanup after replace failed (the storage check will retry):', e);
             }
@@ -781,7 +796,7 @@ export class SettingsPage extends LitElement {
                         </div>
                     </button>
                 ` : null}
-                ${this.caps.isCapacitor ? null : html`
+                ${this.caps.isCapacitor || this.hasIndexRisk ? null : html`
                 <button class="w-full flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-800 hover:bg-slate-900 text-start min-h-[48px]"
                         data-testid="run-storage-audit-btn" ?disabled=${this.busy || this.storageAuditBusy} @click=${() => this.runStorageAudit()}>
                     <div>

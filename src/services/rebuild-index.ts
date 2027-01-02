@@ -1,8 +1,6 @@
-import {Capacitor} from '@capacitor/core';
-import {Directory, Filesystem} from '@capacitor/filesystem';
 import type {DocRecord, PageRecord} from '../domain/types';
 import {db} from './db';
-import {opfsListFiles} from './filestore/opfs-store';
+import {findOrphanStorageFiles} from './storage-audit';
 
 type PageCandidate = {
     imagePath?: string;
@@ -18,60 +16,6 @@ export type RebuildIndexResult = {
     docsRecovered: number;
     pagesRecovered: number;
 };
-
-type NativeReaddirResult = Awaited<ReturnType<typeof Filesystem.readdir>>;
-
-async function safeNativeReaddir(path: string): Promise<NativeReaddirResult | null> {
-    try {
-        return await Filesystem.readdir({
-            path,
-            directory: Directory.Data
-        });
-    } catch {
-        return null;
-    }
-}
-
-async function listNativeFilesRecursive(rootPath: string): Promise<string[]> {
-    const out: string[] = [];
-    const seen = new Set<string>();
-
-    const walk = async (path: string): Promise<void> => {
-        if (seen.has(path)) return;
-        seen.add(path);
-
-        const listing = await safeNativeReaddir(path);
-        if (!listing) return;
-
-        for (const entry of listing.files) {
-            const name = entry.name;
-            const child = path ? `${path}/${name}` : name;
-
-            if (entry.type === 'directory') {
-                await walk(child);
-                continue;
-            }
-            if (entry.type === 'file') {
-                out.push(child);
-                continue;
-            }
-
-            const sub = await safeNativeReaddir(child);
-            if (sub) await walk(child);
-            else out.push(child);
-        }
-    };
-
-    await walk(rootPath);
-    return out;
-}
-
-async function listDocFiles(): Promise<string[]> {
-    if (Capacitor.isNativePlatform()) {
-        return await listNativeFilesRecursive('docs');
-    }
-    return await opfsListFiles('docs');
-}
 
 function upsertDocCandidate(map: Map<string, DocCandidate>, docId: string): DocCandidate {
     const existing = map.get(docId);
@@ -119,64 +63,76 @@ function parseCandidates(paths: string[]): Map<string, DocCandidate> {
     return docs;
 }
 
+/**
+ * Makes documents again from page files that no document points to.
+ *
+ * Existing documents keep their title, folder and text. Until Jan 2027 this emptied the list
+ * first and rebuilt everything from the files, so documents scanned or restored after the
+ * list was lost came back without any of that.
+ */
 export async function rebuildLibraryIndexFromFiles(): Promise<RebuildIndexResult> {
-    const paths = await listDocFiles();
-    const candidates = parseCandidates(paths);
-
-    const docs: DocRecord[] = [];
-    const pages: PageRecord[] = [];
-    let seq = 0;
-
-    for (const docId of Array.from(candidates.keys()).sort()) {
-        const candidate = candidates.get(docId)!;
-        const pageIds: string[] = [];
-
-        for (const stem of Array.from(candidate.pageByStem.keys()).sort()) {
-            const pageCandidate = candidate.pageByStem.get(stem)!;
-            if (!pageCandidate.imagePath) continue;
-
-            const pageId = `${docId}:${stem}`;
-            const createdAt = Date.now() + seq++;
-
-            pages.push({
-                id: pageId,
-                docId,
-                imagePath: pageCandidate.imagePath,
-                thumbPath: pageCandidate.thumbPath ?? `docs/${docId}/thumbs/${stem}.jpg`,
-                width: 0,
-                height: 0,
-                rotation: 0,
-                createdAt,
-                ocrStatus: 'pending',
-            });
-
-            pageIds.push(pageId);
-        }
-
-        if (pageIds.length === 0) continue;
-
-        const now = Date.now();
-        docs.push({
-            id: docId,
-            title: `Recovered ${docId.slice(0, 8)}`,
-            folder: null,
-            tags: [],
-            createdAt: now,
-            updatedAt: now,
-            pageIds,
-            pdfPath: candidate.pdfPath,
-        });
-    }
+    const candidates = parseCandidates(await findOrphanStorageFiles());
+    let docsRecovered = 0;
+    let pagesRecovered = 0;
 
     await db.transaction('rw', db.docs, db.pages, async () => {
-        await db.docs.clear();
-        await db.pages.clear();
+        const docs: DocRecord[] = [];
+        const pages: PageRecord[] = [];
+        const existingDocs = new Map((await db.docs.toArray()).map(d => [d.id, d]));
+        const usedPageIds = new Set((await db.pages.toArray()).map(p => p.id));
+        const now = Date.now();
+
+        for (const docId of Array.from(candidates.keys()).sort()) {
+            const candidate = candidates.get(docId)!;
+            const pageIds: string[] = [];
+
+            for (const stem of Array.from(candidate.pageByStem.keys()).sort()) {
+                const pageCandidate = candidate.pageByStem.get(stem)!;
+                if (!pageCandidate.imagePath) continue;
+
+                let pageId = `${docId}:${stem}`;
+                while (usedPageIds.has(pageId)) pageId += '_r'; // never overwrite a page in the list
+                usedPageIds.add(pageId);
+
+                pages.push({
+                    id: pageId,
+                    docId,
+                    imagePath: pageCandidate.imagePath,
+                    thumbPath: pageCandidate.thumbPath ?? `docs/${docId}/thumbs/${stem}.jpg`,
+                    width: 0,
+                    height: 0,
+                    rotation: 0,
+                    createdAt: now + pages.length,
+                    ocrStatus: 'pending',
+                });
+                pageIds.push(pageId);
+            }
+
+            if (pageIds.length === 0) continue;
+
+            const existing = existingDocs.get(docId);
+            docs.push(existing ? {
+                // The document is in the list, but not these pages (a restored older backup).
+                ...existing,
+                pageIds: [...existing.pageIds, ...pageIds],
+                updatedAt: now,
+            } : {
+                id: docId,
+                title: `Recovered ${docId.slice(0, 8)}`,
+                folder: null,
+                tags: [],
+                createdAt: now,
+                updatedAt: now,
+                pageIds,
+                pdfPath: candidate.pdfPath,
+            });
+        }
+
         if (docs.length > 0) await db.docs.bulkPut(docs);
         if (pages.length > 0) await db.pages.bulkPut(pages);
+        docsRecovered = docs.length;
+        pagesRecovered = pages.length;
     });
 
-    return {
-        docsRecovered: docs.length,
-        pagesRecovered: pages.length,
-    };
+    return {docsRecovered, pagesRecovered};
 }

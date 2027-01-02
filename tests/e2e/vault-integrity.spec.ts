@@ -13,91 +13,58 @@ test('Vault Integrity: Danger Zone reveal works', async ({page}) => {
     await expect(dangerZone).toBeVisible();
 
     // One red button; the final warning dialog is the confirmation (no word to type).
-    await expect(dangerZone.getByRole('button', {name: 'Erase Everything'})).toBeEnabled();
+    await expect(dangerZone.getByRole('button', {name: 'Erase everything'})).toBeEnabled();
     await expect(dangerZone.locator('input')).toHaveCount(0);
 });
 
-test('Vault Integrity: app-level storage audit cleans orphan detection', async ({page}) => {
-    // 1. Inject orphan file
+test('Vault Integrity: a leftover file is deleted when the library has documents', async ({page}) => {
+    const left = () => page.evaluate(async () => {
+        const docs = await (await (navigator.storage as any).getDirectory()).getDirectoryHandle('docs', {create: true});
+        return docs.getFileHandle('orphan.jpg').then(() => true, () => false);
+    });
     await page.evaluate(async () => {
-        if (!(navigator.storage as any).getDirectory) return;
-        const root = await (navigator.storage as any).getDirectory();
-        const docsDir = await root.getDirectoryHandle('docs', { create: true });
-        const fileHandle = await docsDir.getFileHandle('orphan_final_e2e.jpg', { create: true });
-        const writable = await (fileHandle as any).createWritable();
-        await writable.write(new Uint8Array([1, 2, 3]));
-        await writable.close();
+        const idb = await new Promise<IDBDatabase>((res) => { const q = indexedDB.open('sahifah-lens'); q.onsuccess = () => res(q.result); });
+        await new Promise<void>((res) => {
+            const tx = idb.transaction('docs', 'readwrite');
+            tx.objectStore('docs').put({id: 'd1', title: 'A document', folder: null, tags: [], pageIds: [], createdAt: 1, updatedAt: 1});
+            tx.oncomplete = () => res();
+        });
+        idb.close();
+        const docs = await (await (navigator.storage as any).getDirectory()).getDirectoryHandle('docs', {create: true});
+        const file = await (await docs.getFileHandle('orphan.jpg', {create: true}) as any).createWritable();
+        await file.write(new Uint8Array([1, 2, 3]));
+        await file.close();
     });
-
-    // 2. Reload to ensure app state is fresh
-    await page.reload();
-
-    // 3. Clear the risk flag AND trigger GC in one go to avoid re-triggering by the probe
-    const cleaned = await page.evaluate(async () => {
-        const win = window as any;
-        // Force-clear the risk flags that might have been set by the auto-probe on reload
-        localStorage.removeItem('sahifah.storageRisk.indexMissing');
-        if (document.querySelector('app-root')) {
-            (document.querySelector('app-root') as any).hasStorageRisk = false;
-        }
-        
-        if (win.triggerStorageAudit) {
-            await win.triggerStorageAudit();
-        }
-
-        if (!(navigator.storage as any).getDirectory) return false;
-        const root = await (navigator.storage as any).getDirectory();
-        const docsDir = await root.getDirectoryHandle('docs', {create: true});
-        try {
-            await docsDir.getFileHandle('orphan_final_e2e.jpg', {create: false});
-            return false;
-        } catch {
-            return true;
-        }
-    });
-
-    expect(cleaned).toBe(true);
+    expect(await left()).toBe(true);
+    await page.evaluate(() => (window as any).triggerStorageAudit());
+    expect(await left()).toBe(false);
 });
 
-test('Vault Integrity: app-level audit deletes configured orphan file', async ({page}) => {
-    const orphanPath = 'docs/orphan_settings_audit.jpg';
-
-    await page.evaluate(() => {
-        localStorage.setItem('sahifah.storageRisk.indexMissing', '1');
+// Jan 2027: with an empty list, every page looks like a leftover. The clean-up used to win
+// the race against the check at start, and deleted them.
+test('Vault Integrity: page files are kept when the list of documents is empty', async ({page}) => {
+    const left = () => page.evaluate(async () => {
+        const docs = await (await (navigator.storage as any).getDirectory()).getDirectoryHandle('docs', {create: true});
+        return docs.getFileHandle('page.jpg').then(() => true, () => false);
     });
-    await page.reload();
-
-    await page.evaluate(async (path) => {
-        if (!(navigator.storage as any).getDirectory) return;
-        const root = await (navigator.storage as any).getDirectory();
-        const docsDir = await root.getDirectoryHandle('docs', {create: true});
-        const fileHandle = await docsDir.getFileHandle(path.replace('docs/', ''), {create: true});
-        const writable = await (fileHandle as any).createWritable();
-        await writable.write(new Uint8Array([9, 8, 7, 6]));
-        await writable.close();
-    }, orphanPath);
-
     await page.evaluate(async () => {
-        localStorage.removeItem('sahifah.storageRisk.indexMissing');
-        if (document.querySelector('app-root')) {
-            (document.querySelector('app-root') as any).hasStorageRisk = false;
-        }
-        const win = window as any;
-        if (win.triggerStorageAudit) {
-            await win.triggerStorageAudit();
-        }
+        const docs = await (await (navigator.storage as any).getDirectory()).getDirectoryHandle('docs', {create: true});
+        const file = await (await docs.getFileHandle('page.jpg', {create: true}) as any).createWritable();
+        await file.write(new Uint8Array([1, 2, 3]));
+        await file.close();
     });
+    await page.evaluate(() => (window as any).triggerStorageAudit());
+    expect(await left()).toBe(true);
+    await page.reload();
+    await expect(page.getByText('Your list of documents is missing', {exact: true})).toBeVisible({timeout: 10_000});
+    await expect(page.getByRole('button', {name: /Recover documents/})).toBeVisible();
+    await expect(page.getByTestId('run-storage-audit-btn')).toHaveCount(0); // it would offer to delete the pages
+    await page.evaluate(() => (window as any).triggerStorageAudit());
+    expect(await left()).toBe(true);
+});
 
-    const existsAfter = await page.evaluate(async (path) => {
-        if (!(navigator.storage as any).getDirectory) return false;
-        const root = await (navigator.storage as any).getDirectory();
-        const docsDir = await root.getDirectoryHandle('docs', {create: true});
-        try {
-            await docsDir.getFileHandle(path.replace('docs/', ''), {create: false});
-            return true;
-        } catch {
-            return false;
-        }
-    }, orphanPath);
-    expect(existsAfter).toBe(false);
+test('Vault Integrity: the erase button says "Erasing" only while it erases', async ({page}) => {
+    await page.getByText('Restore Backup').waitFor();
+    await page.evaluate(() => { (document.querySelector('settings-page') as any).busy = true; });
+    await expect(page.locator('#DangerZone').getByRole('button', {name: 'Erase everything'})).toBeDisabled();
 });
