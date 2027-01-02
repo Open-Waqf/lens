@@ -765,7 +765,7 @@ export class DocPage extends LitElement {
                 ${this.showExtractedText ? this.renderTextPanel() : null}
 
                 <!-- The main actions, on the bottom edge -->
-                <div class="fixed left-0 right-0 bottom-0 z-30 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 pb-[env(safe-area-inset-bottom)]">
+                <div class="fixed left-0 right-0 bottom-0 z-30 safe-x bg-slate-950/95 backdrop-blur-md border-t border-slate-800 pb-[env(safe-area-inset-bottom)]">
                     <div class="max-w-7xl mx-auto flex items-stretch gap-1 px-2 py-2">
                         <button class="${tool} bg-emerald-700 hover:bg-emerald-600 text-white" data-testid="btn-share-pdf"
                                 ?disabled=${this.busy || this.pages.length === 0} @click=${() => this.exportPdf('original')}>
@@ -880,7 +880,7 @@ export class DocPage extends LitElement {
     private renderMoreSheet() {
         const item = 'w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 hover:bg-slate-800 text-slate-100 text-sm font-medium min-h-[48px] text-start disabled:opacity-50';
         return html`
-            <div class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end" @click=${() => this.showMore = false}>
+            <div class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end safe-x" @click=${() => this.showMore = false}>
                 <div class="w-full p-4 pb-[calc(env(safe-area-inset-bottom)+16px)] bg-slate-950 border-t border-slate-800 rounded-t-2xl space-y-2"
                      role="dialog" aria-label=${t('doc.more')} @click=${(e: Event) => e.stopPropagation()}>
                     ${this.signerInstalled ? html`
@@ -909,7 +909,7 @@ export class DocPage extends LitElement {
         const q = this.searchQuery.trim().toLowerCase();
         const tool = 'flex flex-col items-center justify-center gap-1 flex-1 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-white/10 min-h-[52px]';
         return html`
-            <div class="fixed inset-0 z-50 bg-black flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+            <div class="fixed inset-0 z-50 bg-black flex flex-col safe-x pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
                 <div class="px-2 py-1 flex items-center justify-between z-50 shrink-0">
                     <button class="p-3 rounded-xl hover:bg-white/10 min-w-[44px] min-h-[44px]" aria-label=${t('doc.viewer_close')} title=${t('doc.viewer_close')}
                             @click=${() => this.viewerOpen = false}>

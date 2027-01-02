@@ -45,7 +45,7 @@ export class PageEditor extends LitElement {
         super.connectedCallback();
         // The editor is a full-screen layer. The host element itself is that layer, so it
         // has a real size (tests and screen readers see it) and the page behind cannot scroll.
-        this.classList.add('fixed', 'inset-0', 'z-40', 'flex', 'flex-col', 'bg-black', 'text-slate-100');
+        this.classList.add('fixed', 'inset-0', 'safe-x', 'z-40', 'flex', 'flex-col', 'bg-black', 'text-slate-100');
         this.style.paddingTop = 'env(safe-area-inset-top)';
         this.style.paddingBottom = 'env(safe-area-inset-bottom)';
         this.removeBackHandler = onBack(this.closeLayer);
@@ -939,7 +939,7 @@ export class PageEditor extends LitElement {
                 </div>
 
                 ${this.showShareSheet ? html`
-                    <div class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end"
+                    <div class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end safe-x"
                          @click=${() => this.showShareSheet = false}>
                         <div class="w-full p-4 pb-[calc(env(safe-area-inset-bottom)+16px)] bg-slate-950 border-t border-slate-800 rounded-t-2xl space-y-3"
                              @click=${(e: Event) => e.stopPropagation()}>

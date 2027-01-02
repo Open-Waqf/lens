@@ -600,7 +600,7 @@ export class AppRoot extends LitElement {
         return html`
             ${lock}
             <div class="min-h-dvh flex flex-col bg-slate-950" ?inert=${this._isLocked} style=${this._isLocked ? 'visibility:hidden' : ''}>
-                <main class="flex-1 w-full max-w-7xl mx-auto px-4 pt-[env(safe-area-inset-top)] pb-28 relative">
+                <main class="flex-1 w-full max-w-7xl mx-auto pl-[calc(env(safe-area-inset-left)+1rem)] pr-[calc(env(safe-area-inset-right)+1rem)] pt-[env(safe-area-inset-top)] pb-28 relative">
                     ${this.renderStorageRiskBanner()}
                     ${this.renderPersistenceBanner()}
                     ${this.renderPwaUpdateBanner()}
@@ -614,7 +614,7 @@ export class AppRoot extends LitElement {
                         <settings-page></settings-page>` : null}
                 </main>
                 ${showNav ? html`
-                    <nav class="fixed bottom-0 left-0 right-0 z-50 bg-slate-950/90 backdrop-blur-md border-t border-slate-800 pb-[env(safe-area-inset-bottom)]">
+                    <nav class="fixed bottom-0 left-0 right-0 z-50 safe-x bg-slate-950/90 backdrop-blur-md border-t border-slate-800 pb-[env(safe-area-inset-bottom)]">
                         <div class="max-w-7xl mx-auto flex items-center justify-around h-16 px-2">
                             <a href="#/library"
                                class="flex flex-col items-center gap-1 w-16 py-1 ${r.name === 'library' ? 'text-emerald-400' : 'text-slate-400 hover:text-slate-300'} transition-colors">

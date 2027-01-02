@@ -79,3 +79,20 @@ test('Arabic letters are never spaced apart', async ({page}) => {
     const spaced = await page.evaluate(() => [...document.querySelectorAll('*')].filter((e) => !['normal', '0px'].includes(getComputedStyle(e).letterSpacing)).length);
     expect(spaced).toBe(0);
 });
+
+test('Phone on its side with its navigation buttons at the right: nothing is under them', async ({page}) => {
+    await page.setViewportSize({width: 740, height: 360});
+    await open(page, 'en', '/#/library');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride' as any, {insets: {right: 48, rightMax: 48}} as any);
+    for (const hash of ['#/library', '#/scan', '#/settings', '#/doc/a']) {
+        await page.evaluate((h) => { location.hash = h; }, hash);
+        await expect(page.locator(hash.includes('doc') ? 'doc-page' : `${hash.slice(2)}-page`)).toBeVisible();
+        const controls = page.locator('button:visible, a:visible, input:visible, select:visible');
+        await expect(controls.first()).toBeVisible();
+        for (const c of await controls.all()) {
+            const box = (await c.boundingBox())!;
+            expect(box.x + box.width, `${hash}: ${await c.evaluate((e) => e.outerHTML.slice(0, 90))}`).toBeLessThanOrEqual(740 - 48);
+        }
+    }
+});

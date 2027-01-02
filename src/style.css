@@ -3,6 +3,12 @@
 /* A phone on its side: wide, but little height. */
 @custom-variant short (@media (orientation: landscape) and (max-height: 500px));
 
+/* On its side, a phone can have its navigation buttons or the camera hole at the left or right. */
+@utility safe-x {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+}
+
 @layer base {
     html[dir='ltr'] {
         direction: ltr;
