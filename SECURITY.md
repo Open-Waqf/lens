@@ -1,57 +1,38 @@
-# 🔐 Security Policy
+# Security
 
-## 🛡️ Our Security Philosophy
+## Report a problem
 
-Sahifah Lens is built on the **Zero-Knowledge** paradigm. Security is a prerequisite for privacy. Because the app has no
-backend, security depends on:
+Do not open a public GitHub issue. Write to **security@open-waqf.org** with:
 
-1. The integrity of the **Web Crypto API** (AES-GCM).
-2. The strength of your **Backup Password**.
-3. Your device's **Biometric/Lock Screen** security.
-
----
-
-## 🛑 What We Don't Track
-
-To protect your privacy, this project does not have:
-
-* A centralized user database.
-* Error reporting tools (Sentry/LogRocket).
-* Any telemetry or "Phone Home" logic.
-
-**If you find a security flaw, you are the only one who knows. Please report it!**
-
-## 🐛 Reporting a Vulnerability
-
-Do not open a public GitHub Issue. Email **security@open-waqf.org**.
-Include:
-
-* Steps to reproduce (PoC).
-* Potential impact (e.g., "Auth bypass on Android").
-* Device/OS details.
+- the steps to reproduce it,
+- what it allows (for example "the app lock can be passed on Android"),
+- the device, the Android or browser version, and the Lens version.
 
 We acknowledge reports within **48 hours** and follow a **90-day disclosure policy**.
 
----
+Lens has no server, no account, no analytics and no crash reports. Nobody sees a fault
+unless someone reports it.
 
-## 🚨 Security Scope
+## What Lens protects
 
-### In-Scope
+- **Nothing is uploaded.** The Android app has no INTERNET permission, and every test fails
+  if the app reaches the network.
+- **Backup files** (`.slbk`) are encrypted with the password you choose: PBKDF2-SHA-256
+  (600,000 rounds), then AES-256-GCM. Format: [VAULT_SPEC.md](VAULT_SPEC.md). There is no
+  "forgot password".
+- **App Lock (Android)** asks for a fingerprint, a face or the phone's PIN, hides the app in
+  Recents and blocks screenshots. It is a gate, not encryption: pages are stored unencrypted
+  in the app's private storage, which other apps cannot read.
 
-* **Cryptographic Flaws:** Weaknesses in the `.slbk` export or chunk-streaming logic.
-* **Auth Bypass:** Circumventing the Biometric App Lock on native platforms.
-* **Data Leakage:** Evidence of OCR text or thumbnails leaking into public system directories.
+## In scope
 
-### Out-of-Scope
+- A weakness in the `.slbk` format or in the way it is written and read.
+- A way around the app lock.
+- Pages, text or thumbnails that end up where another app can read them.
+- Any request the app sends to the network.
 
-* **Compromised OS:** Rooted/Jailbroken devices or keyloggers.
-* **Weak Passwords:** Brute-forcing a weak user-chosen backup password.
-* **Browser Flaws:** Vulnerabilities in the browser's implementation of OPFS/IndexedDB.
+## Out of scope
 
----
-
-## 📜 Security Hardening Tips
-
-* **Use Full Disk Encryption:** Ensure Android File-based Encryption or iOS Data Protection is active.
-* **The "Nuclear Reset":** If you believe your device is compromised, wipe the local vault immediately via Settings.
-* **Encrypted Backups:** Always use a strong password when exporting to cloud providers.
+- A rooted or otherwise compromised device.
+- A weak backup password.
+- Faults in the browser's own storage (OPFS, IndexedDB) or in Android itself.

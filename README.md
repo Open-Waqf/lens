@@ -61,7 +61,7 @@ Good to know:
 * **Backup:** Web Crypto (PBKDF2-SHA-256, 600,000 rounds, then AES-256-GCM), written and read as a
   stream. Format: [VAULT_SPEC.md](VAULT_SPEC.md).
 * **Languages:** English and Arabic (right to left), in `src/lib/i18n.ts`. See
-  [docs/TRANSLATIONS.md](docs/TRANSLATIONS.md).
+  [CONTRIBUTING.md](CONTRIBUTING.md).
 * **Search engines:** `public/sitemap.xml` has one page per language; `updateSeoMeta` in
   `src/app/app-root.ts` sets each one's title and address.
 
@@ -88,7 +88,7 @@ npm run check          # before every commit: typecheck, translations, unit and 
 | `npm run android:release` | only the signed Android bundle for Play Console |
 | `npm run play:screenshots` | the Play Store pictures from the real app, English and Arabic |
 
-More: [tests](docs/TESTING.md), [upgrading packages](docs/DEPENDENCIES.md), [timing gates](docs/perf.md),
+More: [tests and timing gates](docs/TESTING.md), [upgrading packages](docs/DEPENDENCIES.md),
 [contributing](CONTRIBUTING.md), [security](SECURITY.md).
 
 GitHub runs the checks on every push and pull request into `develop`, and deploys

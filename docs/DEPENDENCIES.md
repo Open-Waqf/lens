@@ -16,11 +16,9 @@ dependency, never something that happens to arrive through another package.
 - `npm audit --omit=dev` lists alerts in **shipped** code. These reach users. Fix them quickly,
   with the full test suite and a check on the phone.
 - `npm audit` (no flag) also lists alerts in **tools**. They run only on your machine with
-  your own files, so they are not urgent. Left today (January 2027), at
-  most high: css-what and domutils under @capacitor/assets (no fix exists for the versions it
-  uses), and glob 11 and minimatch 10 under vite-plugin-pwa's workbox-build (the fix is a major
-  glob version that workbox does not support yet). Take the fixes when Dependabot
-  offers them, never with `npm audit fix --force` (it downgrades major versions).
+  your own files, so they are not urgent. Some have no fix yet (a tool that pins an old
+  version of a package). Take the fixes when Dependabot offers them, never with
+  `npm audit fix --force` (it downgrades major versions).
 
 ## Updates (Dependabot)
 
@@ -39,13 +37,13 @@ Do not upgrade these with a tool. Decline Dependabot pull requests for them.
 
 | What | Kind | Stay on | Why | How to upgrade |
 |---|---|---|---|---|
-| `typescript` | Tool | `6.0.x` | TypeScript 7 ships no `tsserver`, so IntelliJ loses type checking. | When IntelliJ supports TypeScript 7. |
+| `typescript` | Tool | `6.0.x` | TypeScript 7 ships no `tsserver`, so editors that rely on it lose type checking. | When the editors support TypeScript 7. |
 | `tesseract.js` | Shipped | `7.0.0` | `public/tesseract/worker.min.js` and `tesseract-core.wasm.js` are copies of the package files and must match its version. | Upgrade, then copy `node_modules/tesseract.js/dist/worker.min.js` and `node_modules/tesseract.js-core/tesseract-core.wasm.js` into `public/tesseract/`. If the `.traineddata` files change, update the SHA-256 hashes in `src/lib/ocr.ts`. Run an Arabic and an English OCR on the phone. |
-| `@types/node` | Tool | `25.x` | Types must match the Node we run (22 on GitHub, 24 here). Newer types let code use APIs that do not exist on that Node. | Together with a Node upgrade (`.nvmrc`). |
+| `@types/node` | Tool | `25.x` | Types must match the Node we run (22 on GitHub). Newer types let code use APIs that do not exist on that Node. | Together with a Node upgrade (`.nvmrc`). |
 | `@playwright/test` | Tool | exact version | Browser builds are tied to the version. | Bump, then `npx playwright install chromium`. |
 
 `pdf-lib` 1.17.1 and `@pdf-lib/fontkit` 1.1.1 have had no release since 2022. They are
-stable and Signer uses the same versions. Nothing to upgrade.
+stable. Nothing to upgrade.
 
 ## Upgrade notes (things that broke once, and how they were fixed)
 
@@ -67,7 +65,7 @@ stable and Signer uses the same versions. Nothing to upgrade.
   After adding or updating a native plugin, test it in Lens Dev on a phone: a plugin that
   R8 breaks fails there too. If one does, add a keep rule to `android/app/proguard-rules.pro`.
 
-## Removed on purpose (Nov 2026)
+## Removed on purpose: do not add back
 
 | Package | Why |
 |---|---|

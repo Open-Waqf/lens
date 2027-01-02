@@ -1,84 +1,52 @@
-# 🛠️ Contributing to Sahifah Lens
+# Contributing to Sahifah Lens
 
-Thank you for your interest in contributing! Sahifah Lens is built on the principle of **Sovereignty**—not just for
-users, but for the code itself. We prioritize performance, security, and local-first architecture.
+Thank you for helping. Read this page first, then [docs/TESTING.md](docs/TESTING.md).
 
-## 📐 General Principles
+## Rules that do not bend
 
-1. **Amanah (Trust):** Never add code that sends data to an external server. No analytics, no tracking, no "phone home"
-   features.
-2. **Local-First:** All processing must happen on the device.
-3. **UI Responsiveness:** Heavy tasks (OCR, Image Processing, Edge Detection) **must** reside in a WebWorker. The main
-   thread is for UI only.
+1. **Nothing leaves the device.** No analytics, no crash reports, no remote fonts or scripts,
+   no server call of any kind. Every browser test fails if the app reaches the network, and
+   the Android app has no INTERNET permission.
+2. **Everything is done on the device:** scanning, text recognition, PDF, backup.
+3. **A user's documents are never lost.** Old backups must keep restoring
+   (`tests/fixtures/backups/`), a save must survive the app being closed halfway, and a file
+   that could not be read is never deleted.
 
----
+## Code
 
-## 💻 Coding Standards
+- **Heavy work runs in a worker:** edge detection (`src/lib/scan/`), image processing
+  (`src/lib/image/`) and text recognition (`src/lib/ocr.ts`). The main thread only draws the
+  screen. Pass large buffers as transferables, and close every `ImageBitmap` when done.
+- **Storage:** the list of documents is in IndexedDB (Dexie). Page images are files: the
+  app's private folder on Android, OPFS on the web (`src/services/filestore/`). Never store
+  an image in the database. A page's file is written first and its record after; a record is
+  changed inside a Dexie transaction.
+- **Backup format:** [VAULT_SPEC.md](VAULT_SPEC.md). A change to `src/lib/crypto/pbe.ts` must
+  keep every older `.slbk` readable. Only the browser's own `crypto.subtle` is used, no
+  crypto library. After a change, run
+  `npm run test:unit -- tests/unit/crypto.test.ts tests/unit/restore-error.test.ts`, export a
+  backup, and read its header with `npm run vault:verify <file.slbk>`.
+- **Every fix comes with a test** that fails on the code before the fix.
 
-### 1. Computer Vision & Workers
+## Texts and languages
 
-Our CV logic (found in `src/lib/scan/` and `src/lib/image/`) is performance-critical.
+- No text is written in a screen's code. Every text is a key in `src/lib/i18n.ts` (English
+  and Arabic), shown with `t(...)`.
+- `npm run check-i18n` fails if a language misses a text, if a text is unused, or if a
+  translation uses a placeholder the English text does not have.
+  `scripts/i18n-known-gaps.json` lists accepted gaps. It is empty: keep it that way.
+- Plurals: Arabic needs different words for one and for several, so a count gets two texts
+  (`…_one`, `…_other`) and the code picks one. Never glue an English "s" onto a text.
+- Arabic words: المسح الضوئي is always "scan" and محو is always "erase". Never مسح alone for
+  erasing: it reads as scanning.
+- Dates follow the app's language (`toLocaleDateString(i18n.getLocale())`), not the phone's.
 
-* **Zero-Copy when possible:** Use `Transferable` objects (like `ArrayBuffer`) when sending data to/from workers to
-  avoid cloning overhead.
-* **OffscreenCanvas:** Use `OffscreenCanvas` inside workers for image manipulation to avoid main-thread painting stalls.
-* **Memory Management:** Explicitly close `ImageBitmap` objects and nullify large `Uint8Array` references as soon as
-  they are no longer needed.
+## Before a pull request
 
-### 2. State Management & Persistence
-
-We use a "Save-First" strategy for batch imports to prevent OOM (Out of Memory) crashes on mobile.
-
-* **Atomic Transactions:** Use Dexie transactions for metadata updates.
-* **OPFS for Blobs:** Large binary data (images/PDFs) belongs in **OPFS**, while metadata belongs in **IndexedDB**.
-  Never store base64 strings in the database.
-* **Byte-First:** Prefer `Uint8Array` for data manipulation. Convert to `Blob` or `File` only at the final boundary (
-  e.g., sharing or writing to disk).
-
-### 3. Cryptography (PBE)
-
-Backups use a specific chunked-streaming protocol to allow multi-gigabyte exports on low-RAM devices.
-
-* **Protocol:** Any changes to `src/lib/crypto/pbe.ts` must maintain compatibility with the `SLBK` header and the
-  `[Length][IV][Ciphertext]` chunk frame format.
-* **Web Crypto API:** Only use the native `crypto.subtle` API. Avoid third-party JS crypto libraries for core
-  encryption.
-* **Test Vector Procedure:** For any crypto/header change, run:
-  ```bash
-  npm run test:unit -- tests/unit/crypto.test.ts tests/unit/restore-error.test.ts
-  ```
-  Then export a backup and verify plaintext header values:
-  ```bash
-  node scripts/slbk-verify.mjs ./lens-backup-YYYY-MM-DD.slbk
-  ```
-  Confirm at minimum: magic `SLBK`, version, PBKDF2 iterations (`>=600000`), salt length (`16`), IV length (`12`).
-
-### 4. Localization
-
-* **No hardcoded UI text:** User-facing strings must use translation keys from `src/lib/i18n.ts` via `t(...)`.
-* **App shell included:** Navigation labels, fatal/recovery prompts, and toast messages in `app-root` follow the same rule.
-* **Clipboard privacy:** Copy actions must route through `src/services/clipboard.ts` so opt-in auto-clear behavior remains consistent.
-
----
-
-## 🚀 Development Workflow
-
-1. **Branching:** Create a feature branch (`feat/your-feature` or `fix/your-fix`) from `develop`.
-2. **Checks:** Run `npm run check` before every commit and pull request. GitHub runs the same
-   checks (on all screens, against the production build) on every pull request into `develop`.
-3. **Privacy:** Every browser test fails if the app tries to reach the network. Never add an
-   exception for analytics, fonts, CDNs or any remote service.
-4. **Phone:** Android-specific changes (sharing, files, scanner, app lock) are checked on a
-   real phone with `npm run test:android` before they are called done.
-5. **Translations:** Every text in `src/lib/i18n.ts` must exist in every language.
-   `npm run check-i18n` lists anything missing.
-6. **Dependencies:** Read [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) before upgrading anything.
-
-Details: [docs/TESTING.md](docs/TESTING.md).
-
-## 📦 Pull Request Process
-
-* Describe the **why** behind your change.
-* If you are adding a new filter or CV logic, include "Before/After" performance metrics (e.g., `tMs` from the
-  `DetectGovernor`).
-* Ensure the Service Worker version is incremented if you change assets that need caching.
+1. Branch from `develop` (`feat/...` or `fix/...`).
+2. Run `npm run check`. GitHub runs the same checks on all screens, against the production
+   build, on every pull request into `develop`.
+3. A change to sharing, files, the scanner or the app lock is also checked on a real phone
+   with `npm run test:android`.
+4. Read [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) before upgrading a package.
+5. In the pull request, say why the change is needed.

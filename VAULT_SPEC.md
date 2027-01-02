@@ -5,7 +5,7 @@ This document defines the `.slbk` encrypted backup container used by Sahifah Len
 Public verification utility:
 
 ```bash
-node scripts/slbk-verify.mjs ./lens-backup-YYYY-MM-DD.slbk
+npm run vault:verify ./lens-backup-YYYYMMDD-HHMMSS.slbk
 ```
 
 This command reads plaintext header metadata without password/decryption and is intended for auditors/recovery tooling.

@@ -1,6 +1,6 @@
 # Testing Lens
 
-One rule: run `npm run check` before every commit. It takes about 15 seconds.
+One rule: run `npm run check` before every commit.
 
 ## The layers
 
@@ -31,10 +31,9 @@ One rule: run `npm run check` before every commit. It takes about 15 seconds.
   picked or shared file is given as an address and read through the local server, as on a
   phone (`pickUnreadable` makes that read fail; `share` and `shareToLens()` play another app
   sharing photos with Lens). See `tests/e2e/android.spec.ts`.
-- `tests/e2e/dec-2026-fixes.spec.ts`: one test per fault of the December 2026 review. Each
-  one failed on the code before its fix.
-- Timing gates (`tests/e2e/perf-gates.spec.ts`, `npm run test:perf`) write their report to
-  `test-results/perf/` (not tracked). Thresholds: [perf.md](perf.md).
+- A fix comes with a test that failed on the code before the fix (for example
+  `tests/e2e/dec-2026-fixes.spec.ts` and `tests/e2e/jan-2027-fixes.spec.ts`).
+- Timing gates: see below.
 
 ## Phone tests
 
@@ -64,15 +63,33 @@ Native screens (scanner, share sheet) are read through `uiautomator`.
   read the photo when the address is also passed as the data (`-d`) with
   `--grant-read-uri-permission`.
 
-Why not Maestro, like Signer: Lens blocks screenshots (FLAG_SECURE), so Maestro's failure
+Why not Maestro: Lens blocks screenshots (FLAG_SECURE), so Maestro's failure
 screenshots are black, and Maestro cannot feed a photo into the import path or read the
 database to prove OCR worked.
 
-## Translations ratchet
+## Timing gates
 
-`scripts/i18n-known-gaps.json` lists the Arabic texts that were missing in Nov 2026. They are
-reported but do not fail the check. A new gap fails it. When you translate one, the check
-tells you to remove it from the list, so the list only shrinks.
+`npm run test:perf` runs `tests/e2e/perf-gates.spec.ts` on the desktop screen. The same tests
+run in `npm run check -- --desktop`, in the release, and on GitHub.
+
+| Gate | Limit |
+|---|---|
+| PERF-START-001 cold start to camera ready | 2.5 s |
+| PERF-OCR-001 OCR of a one-page document | 30 s |
+| PERF-SEARCH-001 search across 1,000 documents | 0.5 s |
+| PERF-EXPORT-001 backup export of 100 documents | 60 s |
+| PERF-RESET-001 erase a 500-document library | 3 s |
+
+Data is seeded straight into IndexedDB and OPFS, and cleared between gates. The report
+(`perf-report.json`, `perf-summary.md`) is written to `test-results/perf/`, which git ignores.
+These are desktop numbers. Phone numbers (OCR time and memory) come from `npm run test:android`.
+
+## Translations
+
+`npm run check-i18n` fails if a language misses a text, a text is unused, or a translation
+uses a placeholder English does not have. `scripts/i18n-known-gaps.json` lists accepted gaps:
+they are reported but do not fail the check. It is empty: keep it that way. The rules for
+writing texts are in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Other checks
 
