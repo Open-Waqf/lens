@@ -10,7 +10,7 @@ import {chromium, test as base, expect, type Browser, type Page} from '@playwrig
 
 export {expect};
 export const APP_ID = 'org.openwaqf.lens.dev';
-const ACTIVITY = `${APP_ID}/org.openwaqf.lens.MainActivity`;
+export const ACTIVITY = `${APP_ID}/org.openwaqf.lens.MainActivity`;
 const CDP_PORT = 9333;
 
 export function adb(...args: string[]): string {
@@ -97,7 +97,8 @@ export function appMemoryMb(): number {
     return m ? Math.round(Number(m[1]) / 1024) : -1;
 }
 
-async function attach(): Promise<{browser: Browser; page: Page}> {
+/** Connect to the Lens Dev that is running. Needed again after each restart. */
+export async function attach(): Promise<{browser: Browser; page: Page}> {
     for (let i = 0; i < 40; i++) {
         const pid = adb('shell', 'pidof', APP_ID).trim();
         if (pid) {

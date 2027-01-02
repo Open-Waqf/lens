@@ -54,6 +54,9 @@ Native screens (scanner, share sheet) are read through `uiautomator`.
   Add real phone photos there when you have them: they are harder than drawn pages.
 - P.8 presses the phone's real Back button. P.9 checks that deleting the only document
   leaves no folder behind (the false "list of documents is missing" banner).
+- P.10 deletes the list of documents, as a storage fault would, starts the app twice, and checks
+  that every page file stays and that Recover brings the pages back. P.11 shares a photo to the
+  app, lets Android close it in the background, and checks that the photo does not come in again.
 - Not automated: the fingerprint or PIN prompt itself, the system file picker (restore a
   backup and import photos through it) and a share from another app into Lens. Test those
   by hand before a release. For a share, `adb shell am start` only gives Lens the right to

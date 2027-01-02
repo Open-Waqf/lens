@@ -1,7 +1,7 @@
 // lens.spec.ts: the main flows on a real phone. Run with `npm run test:android`.
 // Only what a real phone can show: Playwright on the computer covers the rest (npm run check).
 import path from 'node:path';
-import {adb, APP_ID, appMemoryMb, closeShareSheet, expect, findScreenTextByScrolling, importPhoto, pressPhoneBack, screenTexts, swipeOnPage, test, topActivity, waitForOcr} from './phone';
+import {ACTIVITY, adb, APP_ID, appMemoryMb, attach, closeShareSheet, expect, findScreenTextByScrolling, importPhoto, pressPhoneBack, screenTexts, sleep, swipeOnPage, test, topActivity, waitForOcr} from './phone';
 
 const PHOTOS = path.resolve('tests/fixtures/photos');
 
@@ -143,4 +143,74 @@ test('P.9 Deleting the only document leaves no folder behind and no "metadata lo
     await expect(page.getByRole('heading', {name: 'Library'})).toBeVisible({timeout: 20_000});
     await page.waitForTimeout(4000); // the check runs a moment after start
     expect(await page.evaluate(() => localStorage.getItem('sahifah.storageRisk.indexMissing'))).toBeNull();
+});
+
+test('P.10 The list of documents is lost: the pages stay, and Recover brings them back', async ({app: {page}}) => {
+    for (const photo of ['french-invoice.jpg', 'arabic-clean.jpg']) {
+        await importPhoto(page, path.join(PHOTOS, photo));
+        await page.getByRole('button', {name: 'Save Scan'}).click();
+        await expect(page.locator('page-editor')).toBeHidden({timeout: 30_000});
+    }
+    await waitForOcr(page);
+    const files = () => adb('shell', 'run-as', APP_ID, 'find', 'files/docs', '-type', 'f').trim().split(/\s+/).filter(Boolean).sort();
+    const before = files();
+    expect(before.length).toBeGreaterThanOrEqual(4); // two pages and their small pictures
+
+    // Delete the list as a storage fault would: the page files are not touched.
+    adb('shell', 'am', 'force-stop', APP_ID);
+    adb('shell', 'run-as', APP_ID, 'rm', '-r', 'app_webview/Default/IndexedDB');
+    for (let start = 0; start < 2; start++) { // the second start must not delete them either
+        adb('shell', 'am', 'force-stop', APP_ID);
+        adb('shell', 'am', 'start', '-W', '-n', ACTIVITY);
+        const again = await attach();
+        await expect(again.page.getByText('Your list of documents is missing', {exact: true})).toBeVisible({timeout: 20_000});
+        await sleep(4000); // the clean-up runs a moment after start
+        expect(files()).toEqual(before);
+        if (start === 1) {
+            await again.page.getByRole('link', {name: 'Recover', exact: true}).click();
+            await again.page.getByRole('button', {name: 'Recover documents'}).click();
+            await again.page.getByRole('dialog').getByRole('button', {name: 'Recover', exact: true}).click();
+            await expect(again.page.getByText('Recovery complete', {exact: false})).toBeVisible({timeout: 30_000});
+            const pages = await again.page.evaluate(() => new Promise<number>((resolve) => {
+                const req = indexedDB.open('sahifah-lens');
+                req.onsuccess = () => { const c = req.result.transaction(['pages']).objectStore('pages').count(); c.onsuccess = () => resolve(c.result); };
+            }));
+            expect(pages).toBe(2);
+            expect(files()).toEqual(before);
+        }
+        await again.browser.close();
+    }
+});
+
+test('P.11 A shared photo does not come in again when Android closed Lens in the background', async ({app: {page}}) => {
+    await expect(page.getByRole('heading', {name: 'Library'})).toBeVisible();
+    const photo = '/sdcard/Pictures/lens-dev-test.jpg';
+    adb('push', path.join(PHOTOS, 'french-invoice.jpg'), photo);
+    try {
+        adb('shell', 'content', 'call', '--uri', 'content://media', '--method', 'scan_file', '--arg', photo);
+        const row = adb('shell', `content query --uri content://media/external/images/media --projection _id --where "_display_name='lens-dev-test.jpg'"`);
+        const uri = `content://media/external/images/media/${row.match(/_id=(\d+)/)![1]}`;
+        adb('shell', 'am', 'force-stop', APP_ID);
+        adb('shell', 'am', 'start', '-W', '--activity-clear-task', '-a', 'android.intent.action.SEND', '-t', 'image/jpeg',
+            '-d', uri, '--eu', 'android.intent.extra.STREAM', uri, '--grant-read-uri-permission', '-n', ACTIVITY);
+        const first = await attach();
+        await expect(first.page.locator('page-editor')).toBeVisible({timeout: 30_000}); // the share works
+        await first.browser.close();
+
+        adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
+        await sleep(2000);
+        const pid = adb('shell', 'pidof', APP_ID).trim();
+        adb('shell', 'am', 'kill', APP_ID); // as Android does when it needs the memory
+        await expect.poll(() => adb('shell', `pidof ${APP_ID} || true`).trim(), {timeout: 15_000}).not.toBe(pid);
+
+        adb('shell', 'am', 'start', '-W', '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.LAUNCHER', '-n', ACTIVITY);
+        const again = await attach();
+        await expect(again.page.getByRole('navigation')).toBeVisible({timeout: 20_000});
+        await sleep(4000); // time enough for a share to open the editor
+        await expect(again.page.locator('page-editor')).toHaveCount(0);
+        await again.browser.close();
+    } finally {
+        adb('shell', `content delete --uri content://media/external/images/media --where "_display_name='lens-dev-test.jpg'"`);
+        adb('shell', 'rm', '-f', photo);
+    }
 });
