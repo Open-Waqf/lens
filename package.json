@@ -46,7 +46,7 @@
   },
   "devDependencies": {
     "@capacitor/assets": "4.0.0",
-    "@capacitor/cli": "^8.7.1",
+    "@capacitor/cli": "^9.2.1",
     "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "^4.3.4",
     "@types/node": "^25.9.9",
