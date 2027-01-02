@@ -1,0 +1,7 @@
+• Lens no longer has the right to use the internet. Android itself keeps it offline.
+• Your pages stay safe if the list of documents is lost, and Recover brings them back.
+• Clearer screens: larger text and buttons, easier folders, and a better layout when the phone is on its side.
+• Plainer words everywhere.
+• No more white flash at the start.
+• Sharing photos to Lens is more reliable.
+• Removed: clearing the clipboard. It did not work on Android.
