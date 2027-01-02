@@ -5,8 +5,7 @@ import {defineConfig, devices} from '@playwright/test';
 const testBuild = !!process.env.TEST_BUILD;
 
 // Tests always start their own fresh server on their own port, never one already running
-// (Signer lesson: a dev server left running for hours served stale code and hid a broken
-// dependency). Port 5175 leaves 5173 free for `npm run dev` and `npm run android:live`.
+// (a dev server left running for hours can serve stale code and hide a broken dependency). Port 5175 leaves 5173 free for `npm run dev` and `npm run android:live`.
 const PORT = 5175;
 
 // Chrome's own background traffic (component updates, safe browsing...) would trip the

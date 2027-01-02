@@ -7,8 +7,8 @@ describe('connectedPhones: reads `adb devices`', () => {
     it('gives the id of a USB phone and of a Wi-Fi phone', () => {
         // Regression (Dec 2026): the install step named no phone, so `cap run` showed its
         // picker (phone or emulator image) and ended without installing anything.
-        expect(connectedPhones('List of devices attached\nZY22XXXX\tdevice\n\n')).toEqual(['ZY22XXXX']);
-        expect(connectedPhones('List of devices attached\r\n192.168.9.100:33013\tdevice\r\n')).toEqual(['192.168.9.100:33013']);
+        expect(connectedPhones('List of devices attached\nPHONE1234\tdevice\n\n')).toEqual(['PHONE1234']);
+        expect(connectedPhones('List of devices attached\r\n192.168.1.50:40000\tdevice\r\n')).toEqual(['192.168.1.50:40000']);
     });
 
     it('leaves out a phone that is not allowed or is offline', () => {

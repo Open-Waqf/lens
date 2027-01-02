@@ -33,7 +33,7 @@ dist-ssr
 AGENTS.md
 GEMINI.md
 
-# Android release signing (the key itself lives in the Cryptomator vault)
+# Android release signing (keep the key file outside this repository)
 *.jks
 *.keystore
 android/keystore.properties

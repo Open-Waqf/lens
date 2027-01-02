@@ -8,7 +8,7 @@
  *   1. android/keystore.properties (git-ignored): storeFile, storePassword, keyAlias, keyPassword
  *   2. environment variables: LENS_KEYSTORE, LENS_KS_PASS, LENS_KEY_ALIAS [, LENS_KEY_PASS]
  *   3. a prompt in the terminal (written to a temporary keystore.properties, deleted after)
- * The key file itself lives in the Cryptomator vault: unlock the vault first.
+ * Keep the key file outside this repository.
  *
  * At the end it checks the bundle is signed with the upload key Play Console expects for
  * Lens, so a wrong key is caught here instead of at upload time.
@@ -21,8 +21,8 @@ import {spawnSync} from 'node:child_process';
 import {ROOT, ANDROID, androidEnv, ensureGradlewExecutable} from './android-env.mjs';
 
 // Upload key certificate expected by Play Console for Lens (public, not a secret).
-// Assumed to be the shared Open Waqf upload key (Signer, wird). Confirm it in Play Console
-// (Test and release > App integrity > Upload key certificate) and change it here if not.
+// The shared Open Waqf upload key. If Play Console ever shows another one
+// (Test and release > App integrity > Upload key certificate), change it here.
 const EXPECTED_UPLOAD_SHA1 = 'BB:7B:A6:CD:E2:16:F1:B0:E1:E4:A2:5B:84:30:73:6B:7B:AF:8A:08';
 
 const KS_PROPS = path.join(ANDROID, 'keystore.properties');
@@ -66,7 +66,7 @@ async function promptForKeystore() {
         for (;;) {
             jks = cleanPath(await ask('  Keystore file (.jks) path: '));
             if (fs.existsSync(jks)) break;
-            console.log(`  ✖ Not found: ${jks} (is the vault unlocked?)`);
+            console.log(`  ✖ Not found: ${jks}`);
         }
         const alias = await ask('  Key alias: ');
         const storePassword = await askHidden('  Keystore password: ');
@@ -84,12 +84,12 @@ function certificateSha1(file) {
 }
 
 async function main() {
-    // Signing first, so a locked vault fails in seconds, not after the build.
+    // Signing first, so a missing key file fails in seconds, not after the build.
     let createdTempProps = false;
     if (fs.existsSync(KS_PROPS)) {
         const jks = keystorePathFromProps();
         if (!jks) fail('android/keystore.properties has no storeFile= line.');
-        if (!fs.existsSync(jks)) fail(`Keystore file not found: ${jks}\n  Unlock your Cryptomator vault, then run again.`);
+        if (!fs.existsSync(jks)) fail(`Keystore file not found: ${jks}\n  Check the storeFile= line, or make the file available, then run again.`);
         console.log('▶ Signing with android/keystore.properties');
     } else {
         let creds;

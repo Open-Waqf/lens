@@ -24,8 +24,8 @@ export class FileReadError extends Error {
  * On Android the picker gives an address (content://...), not the bytes. The app's own
  * local server opens that address, and the page reads it piece by piece, as fast as it
  * can use the pieces. Before Dec 2026 the picker was asked for the whole file as one text
- * string: a backup of 54 MB ran out of memory on the Android side, and Lens showed nothing
- * (seen on a moto g75, 24 Dec 2026). Never ask the picker for `readData` again.
+ * string: a backup of 54 MB ran out of memory on the Android side, and Lens showed nothing.
+ * Never ask the picker for `readData` again.
  */
 export async function pickedFileStream(file: PickedFileLike): Promise<ReadableStream<Uint8Array>> {
     if (file.blob instanceof Blob) return file.blob.stream();

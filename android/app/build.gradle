@@ -1,9 +1,9 @@
 apply plugin: 'com.android.application'
 
-// Release signing reads android/keystore.properties (git-ignored; the key itself lives in
-// the Cryptomator vault). Without that file, release builds stay unsigned, so a fresh
+// Release signing reads android/keystore.properties (git-ignored; keep the key file
+// outside this repository). Without that file, release builds stay unsigned, so a fresh
 // clone, CI and Android Studio all keep working. `npm run android:release` creates the file
-// for one build if needed. (Before Nov 2026 signing came from OWQ_ANDROID_* variables.)
+// for one build if needed.
 def keystorePropsFile = rootProject.file("keystore.properties")
 def hasSigningConfig = keystorePropsFile.exists()
 def keystoreProps = new Properties()
