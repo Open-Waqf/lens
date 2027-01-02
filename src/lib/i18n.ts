@@ -732,7 +732,7 @@ class I18nService {
         let text: string = messages[key] || fallback[key] || key;
         if (params) {
             for (const [k, v] of Object.entries(params)) {
-                text = text.replace(`{{${k}}}`, String(v));
+                text = text.split(`{{${k}}}`).join(String(v)); // every one, and "$" in a value is plain text
             }
         }
         return text;

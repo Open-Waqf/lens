@@ -16,6 +16,12 @@ describe('i18n single-file registry behavior', () => {
         expect(document.documentElement.dir).toBe('rtl');
     });
 
+    it('fills a placeholder every time it appears, and takes the value as it is (Jan 2027)', () => {
+        i18n.setLocale('en');
+        const text = '{{n}} of {{total}}, {{n}} left' as Parameters<typeof i18n.t>[0];
+        expect(i18n.t(text, {n: 3, total: '$& 5'})).toBe('3 of $& 5, 3 left');
+    });
+
     it('exposes available locale metadata', () => {
         const locales = i18n.getAvailableLocales();
         expect(locales.some(l => l.code === 'en' && l.dir === 'ltr')).toBe(true);
