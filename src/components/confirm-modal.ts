@@ -110,7 +110,7 @@ export class ConfirmModal extends LitElement {
                 <div class="absolute inset-0 bg-black/80 backdrop-blur-sm transition-opacity"
                      @click=${() => this.onCancel()}></div>
 
-                <div class="relative w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-6 space-y-4 animate-in fade-in zoom-in-95 duration-200">
+                <div class="relative w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-6 space-y-4 animate-in fade-in zoom-in-95 duration-200">
                     <div class="space-y-1 text-center">
                         <h3 class="text-lg font-bold text-slate-100">${this.title}</h3>
                         ${this.description ? html`<p class="text-sm text-slate-400">${this.description}</p>` : null}

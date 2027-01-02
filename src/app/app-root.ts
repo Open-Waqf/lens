@@ -474,7 +474,7 @@ export class AppRoot extends LitElement {
                 </div>
                 <div class="space-y-2">
                     <h1 class="text-xl font-bold text-slate-100">${t('app.fatal_title')}</h1>
-                    <div class="text-[10px] text-red-400 bg-black/50 p-4 rounded-lg overflow-x-auto max-w-sm mx-auto text-start whitespace-pre-wrap max-h-48">
+                    <div class="text-xs text-red-400 bg-black/50 p-4 rounded-lg overflow-x-auto max-w-sm mx-auto text-start whitespace-pre-wrap max-h-48">
                         ${this.fatal.message} ${this.fatal.detail || ''}
                     </div>
                 </div>
@@ -622,7 +622,7 @@ export class AppRoot extends LitElement {
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                           d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
                                 </svg>
-                                <span class="text-[10px] font-medium">${t('nav.library')}</span>
+                                <span class="text-xs font-medium">${t('nav.library')}</span>
                             </a>
                             <a id="MainScanBtn" href="#/scan?new=1&scan=1"
                                aria-label=${t('nav.new_scan')}
@@ -642,7 +642,7 @@ export class AppRoot extends LitElement {
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                           d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
                                 </svg>
-                                <span class="text-[10px] font-medium">${t('nav.settings')}</span>
+                                <span class="text-xs font-medium">${t('nav.settings')}</span>
                             </a>
                         </div>
                     </nav>

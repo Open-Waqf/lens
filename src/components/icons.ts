@@ -61,6 +61,12 @@ export const Icons = {
     Folder: icon(svg`
         <path d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>`),
 
+    FolderRemove: icon(svg`
+        <path d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2zM9 13h6"/>`),
+    // A heading with its lines under it, twice: the list in groups.
+    Grouped: icon(svg`
+        <path d="M4 5h9M8 9h12M4 15h9M8 19h12"/>`),
+
     // --- Arrows & Misc ---
     ArrowUp: icon(svg`
         <path d="M5 10l7-7m0 0l7 7m-7-7v18"/>`),

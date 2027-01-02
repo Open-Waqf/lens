@@ -9,6 +9,8 @@ import {ScanRepo} from './scan/scan-repo';
 import {bytesToBlob} from '../lib/bytes';
 import {detectImageMime} from '../lib/image/mime';
 import {ConfirmModal} from '../components/confirm-modal';
+import {Icons} from '../components/icons';
+import {pickFolder} from '../services/pick-folder';
 import {ocrQueue} from '../services/ocr-queue';
 import {haptics} from "../services/haptics";
 import {ImpactStyle} from "@capacitor/haptics";
@@ -282,20 +284,10 @@ export class LibraryPage extends LitElement {
     }
 
     private async moveSelectedToFolder() {
-        // FIX: Instead of 'suggestions', we list folders in the description
-        const folders = Array.from(new Set(this.allDocsSource.map(d => d.folder).filter(Boolean))) as string[];
-        const folderList = folders.length > 0 ? `\n\n${t('library.existing_folders', {folders: folders.join(', ')})}` : '';
-
-        const folderName = await ConfirmModal.prompt({
-            title: t('library.move_to_folder'),
-            description: t('library.enter_folder_name') + folderList,
-            placeholder: t('library.move_to_folder_placeholder'),
-            confirm: t('library.move_confirm')
-        });
-
-        if (folderName === null) return;
-
-        const finalFolder = folderName.trim() || null;
+        const chosen = this.allDocsSource.filter(d => this.selectedIds.has(d.id));
+        const folders = [...new Set(this.allDocsSource.map(d => d.folder).filter((f): f is string => !!f))].sort((a, b) => a.localeCompare(b));
+        const finalFolder = await pickFolder(folders, chosen.some(d => d.folder));
+        if (finalFolder === undefined) return;
 
         for (const id of this.selectedIds) {
             await db.docs.update(id, {folder: finalFolder, updatedAt: Date.now()});
@@ -305,7 +297,7 @@ export class LibraryPage extends LitElement {
         this.selectedIds = new Set();
         await this.loadDocs();
         void haptics.impact(ImpactStyle.Light);
-        showToast(t('library.moved_to', {folder: finalFolder || t('library.unsorted')}), 'success');
+        showToast(finalFolder ? t('library.moved_to', {folder: finalFolder}) : t('library.moved_out'), 'success');
     }
 
     private async onDeleteFolder(folderName: string) {
@@ -432,20 +424,23 @@ export class LibraryPage extends LitElement {
             <div class="sticky top-0 bg-slate-950/90 backdrop-blur-md pt-4 pb-2 z-10 space-y-3">
                 <div class="flex items-center justify-between gap-3">
                     <div class="flex items-center gap-3">
-                        <h1 class="text-2xl font-bold text-slate-100">${t('library.title')}</h1>
-                        ${this.ocrActiveCount > 0 ? html`
+                        ${this.selectionMode ? html`
+                            <button class="px-2 -ms-2 min-h-[44px] text-sm font-medium text-slate-300 rounded-lg hover:bg-slate-800"
+                                    @click=${this.toggleSelectionMode}>${t('common.cancel')}</button>
+                        ` : html`<h1 class="text-2xl font-bold text-slate-100">${t('library.title')}</h1>`}
+                        ${this.ocrActiveCount > 0 && !this.selectionMode ? html`
                             <div class="flex items-center gap-2 px-2 py-1 rounded-lg bg-emerald-950/40 border border-emerald-900/30 max-w-[180px]">
                                 <div class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></div>
                                 <div class="flex flex-col min-w-0">
-                                    <span class="text-[9px] font-bold text-emerald-500 uppercase leading-none">${t('library.analyzing')}</span>
-                                    <span class="text-[10px] text-emerald-200 truncate font-medium">
+                                    <span class="text-xs font-bold text-emerald-500 uppercase leading-none">${t('library.analyzing')}</span>
+                                    <span class="text-xs text-emerald-200 truncate font-medium">
                                         ${currentTask || t('library.analyzing_docs')}
                                     </span>
                                 </div>
                             </div>
                         ` : null}
                     </div>
-                    <div class="flex items-center gap-1">
+                    <div class="flex items-center ${this.selectionMode ? 'gap-2' : 'gap-1'}">
                         ${this.renderActionButtons()}
                     </div>
                 </div>
@@ -472,36 +467,23 @@ export class LibraryPage extends LitElement {
     private renderActionButtons() {
         return html`
             ${this.selectionMode ? html`
-                <button class="p-2 rounded-full hover:bg-slate-800 text-slate-400"
+                <button class="px-3 min-h-[44px] text-sm font-bold text-slate-100 bg-slate-800 rounded-lg disabled:opacity-50"
                         aria-label=${t('library.move_selected')}
-                        title=${t('library.move_selected')}
                         @click=${this.moveSelectedToFolder}
                         ?disabled=${this.selectedIds.size === 0}>
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
-                    </svg>
+                    ${t('library.move_confirm')}
                 </button>
-                <button class="px-3 py-1.5 text-xs font-bold text-red-400 bg-red-950/30 rounded-lg border border-red-900/50"
+                <button class="px-3 min-h-[44px] text-sm font-bold text-red-300 bg-red-950/30 rounded-lg border border-red-900/50 disabled:opacity-50"
                         @click=${this.deleteSelected}
                         ?disabled=${this.selectedIds.size === 0}>
                     ${t('library.delete_selected_count', {count: this.selectedIds.size})}
-                </button>
-                <button class="p-2 rounded-full hover:bg-slate-800 text-slate-400"
-                        aria-label=${t('common.cancel')}
-                        title=${t('common.cancel')}
-                        @click=${this.toggleSelectionMode}>
-                    ${t('common.cancel')}
                 </button>
             ` : html`
                 <button class="p-2 rounded-full ${this.groupByFolder ? 'text-emerald-400 bg-emerald-950/30' : 'text-slate-400'}"
                         @click=${() => this.groupByFolder = !this.groupByFolder}
                         aria-label=${t('library.group_by_folder_title')}
-                        title=${t('library.group_by_folder_title')}>
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
-                    </svg>
+                        title=${t('library.group_by_folder_title')} aria-pressed=${this.groupByFolder}>
+                    ${Icons.Grouped('w-6 h-6')}
                 </button>
                 <button class="p-2 rounded-full hover:bg-slate-800 text-slate-400" @click=${this.toggleSelectionMode}
                         aria-label=${t('library.select_title')}
@@ -524,7 +506,7 @@ export class LibraryPage extends LitElement {
         return html`
             <div class="space-y-3">
                 ${this.groupByFolder ? html`
-                    <h2 class="text-xs font-bold text-slate-400 uppercase tracking-widest px-1 flex items-center justify-between gap-2">
+                    <h2 class="text-sm font-bold text-slate-300 px-1 flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
                             <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -535,13 +517,10 @@ export class LibraryPage extends LitElement {
                         
                         ${folderName !== t('library.unsorted') ? html`
                             <button @click=${() => this.onDeleteFolder(folderName)}
-                                    class="p-1 hover:bg-slate-800 rounded transition-colors text-slate-400 hover:text-red-400"
+                                    class="flex items-center justify-center min-w-[44px] min-h-[44px] -my-2 hover:bg-slate-800 rounded-lg transition-colors text-slate-300"
                                     aria-label=${t('library.unsort_folder_title')}
                                     title=${t('library.unsort_folder_title')}>
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                          d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-                                </svg>
+                                ${Icons.FolderRemove('w-5 h-5')}
                             </button>
                         ` : null}
                     </h2>
@@ -578,7 +557,8 @@ export class LibraryPage extends LitElement {
                 </div>
 
                 <!-- In the flow under the text (not pinned to the bottom), so it never covers the Google Play link. -->
-                <div class="animate-bounce text-emerald-500">
+                <!-- Three times, then it rests; not at all when the phone asks for less motion. -->
+                <div class="motion-safe:animate-[bounce_1s_3] text-emerald-500">
                     <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                               d="M19 14l-7 7m0 0l-7-7m7 7V3"></path>
@@ -662,13 +642,13 @@ export class LibraryPage extends LitElement {
                         <span>·</span><span>${date}</span>
                     </div>
 
-                    ${doc.folder ? html`
+                    ${doc.folder && !this.groupByFolder ? html`
                         <button @click=${(e: Event) => {
                             e.stopPropagation();
                             this.query = doc.folder!;
                             this.applyFilters();
                         }}
-                                class="mt-1 text-[10px] text-emerald-500 font-bold bg-emerald-500/10 px-1.5 py-0.5 rounded w-fit hover:bg-emerald-500/20">
+                                class="mt-1 text-xs text-emerald-500 font-bold bg-emerald-500/10 px-1.5 py-0.5 rounded w-fit hover:bg-emerald-500/20">
                             ${doc.folder}
                         </button>
                     ` : null}

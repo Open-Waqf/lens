@@ -92,21 +92,21 @@ test('Search and Folder Cascade', async ({page}) => {
 
     // 4. Test Folder Cascade Deletion
     await searchInput.fill('');
-    await page.locator('button[title="Group by Folder"]').click();
+    await page.locator('button[title="Show by folder"]').click();
     
     await expect(page.locator('h2', {hasText: /Taxes/i})).toBeVisible();
-    await page.locator('button[title="Unsort Folder"]').click();
+    await page.locator('button[title="Remove folder"]').click();
     
     // Confirm modal
-    await expect(page.locator('text=Delete Folder?')).toBeVisible();
-    await page.locator('button').filter({hasText: /Unsort Documents/i}).click();
+    await expect(page.getByText('Remove folder?')).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', {name: 'Remove folder'}).click();
     
     await expect(page.locator('h2', {hasText: /Taxes/i})).not.toBeVisible();
-    await expect(page.locator('h2', {hasText: /Unsorted/i})).toBeVisible({timeout: 10000});
+    await expect(page.locator('h2', {hasText: /No folder/i})).toBeVisible({timeout: 10000});
     await expect.poll(async () => await readDocFolder(page, docId)).toBeNull();
 
     // 5. Regression check: doc still accessible after unsorting
-    await page.locator('button[title="Group by Folder"]').click();
+    await page.locator('button[title="Show by folder"]').click();
 
     const docInLibrary = page.locator('h3').first();
     await expect(docInLibrary).toBeVisible({timeout: 15000});
@@ -114,5 +114,5 @@ test('Search and Folder Cascade', async ({page}) => {
     
     await page.waitForURL('**/#/doc/**');
     await page.getByTestId('btn-more').click();
-    await expect(page.getByTestId('btn-folder')).toContainText('Unsorted');
+    await expect(page.getByTestId('btn-folder')).toContainText('No folder');
 });

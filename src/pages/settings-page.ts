@@ -668,7 +668,7 @@ export class SettingsPage extends LitElement {
                 ${this.renderBackup()}
                 ${this.renderStorage()}
                 ${this.renderErase()}
-                <p class="text-xs text-slate-400 px-1">${t('settings.privacy_body')} · v${pkg.version}</p>
+                <p class="text-sm text-slate-400 px-1">${t('settings.privacy_body')} · v${pkg.version}</p>
                 ${showPlayLink() ? html`
                     <a href=${PLAY_URL} target="_blank" rel="noopener noreferrer" data-testid="play-link"
                        class="inline-flex items-center min-h-[44px] px-2 text-sm text-emerald-400 underline hover:text-emerald-300">${t('app.get_on_play')}</a>` : null}
@@ -704,7 +704,7 @@ export class SettingsPage extends LitElement {
             <div class="flex items-center justify-between gap-3 py-3 border-b border-slate-800 last:border-0">
                 <div class="min-w-0">
                     <div class="text-sm text-slate-100">${label}</div>
-                    <div class="text-xs text-slate-400">${desc}</div>
+                    <div class="text-sm text-slate-400">${desc}</div>
                 </div>
                 <button class="relative h-7 w-12 shrink-0 rounded-full transition-colors ${on ? 'bg-emerald-700' : 'bg-slate-700'}"
                         role="switch" aria-checked=${on} aria-label=${label} @click=${onClick}>
@@ -720,13 +720,13 @@ export class SettingsPage extends LitElement {
             <section class="rounded-2xl border border-slate-800 bg-slate-900/40 px-4">
                 ${this.renderToggle(t('settings.app_lock'), t('settings.app_lock_desc'), this.requireAuth, () => this.toggleAuth())}
                 <label class="block py-3 border-b border-slate-800 space-y-1">
-                    <span class="text-xs text-slate-400 uppercase tracking-wider">${t('settings.ocr_language')}</span>
+                    <span class="text-sm text-slate-300">${t('settings.ocr_language')}</span>
                     <select class=${select} .value=${this.ocrLang} @change=${(e: Event) => this.setOcrLang((e.target as HTMLSelectElement).value)}>
                         ${OCR_LANG_OPTIONS.map(opt => html`<option value=${opt.code}>${t(opt.labelKey)}</option>`)}
                     </select>
                 </label>
                 <label class="block py-3 border-b border-slate-800 space-y-1">
-                    <span class="text-xs text-slate-400 uppercase tracking-wider">${t('settings.language')}</span>
+                    <span class="text-sm text-slate-300">${t('settings.language')}</span>
                     <select class=${select} @change=${(e: Event) => this.setLocale((e.target as HTMLSelectElement).value as LocaleCode)}>
                         ${i18n.getAvailableLocales().map(opt => html`
                             <option value=${opt.code} ?selected=${opt.code === i18n.getLocale()}>${opt.code === 'ar' ? t('settings.language_ar') : t('settings.language_en')}</option>`)}
@@ -750,7 +750,7 @@ export class SettingsPage extends LitElement {
                     </div>
                     <div>
                         <div class="text-slate-100 font-medium">${t('settings.export_backup')}</div>
-                        <div class="text-xs text-slate-400">${t('settings.export_backup_desc')}</div>
+                        <div class="text-sm text-slate-400">${t('settings.export_backup_desc')}</div>
                     </div>
                 </button>
                 <button class=${row} ?disabled=${this.busy} @click=${() => this.pickRestoreFile()}>
@@ -759,7 +759,7 @@ export class SettingsPage extends LitElement {
                     </div>
                     <div>
                         <div class="text-slate-100 font-medium">${t('settings.restore_backup')}</div>
-                        <div class="text-xs text-slate-400">${t('settings.restore_backup_desc')}</div>
+                        <div class="text-sm text-slate-400">${t('settings.restore_backup_desc')}</div>
                     </div>
                     ${!this.caps.isCapacitor ? html`
                         <input id="restore-input" class="hidden" type="file" accept=".slbk" ?disabled=${this.busy}
@@ -772,7 +772,7 @@ export class SettingsPage extends LitElement {
                                }}/>
                     ` : null}
                 </button>
-                <p class="text-xs px-1 ${!this.lastBackupDate || overdue ? 'text-amber-300' : 'text-slate-400'}">
+                <p class="text-sm px-1 ${!this.lastBackupDate || overdue ? 'text-amber-300' : 'text-slate-400'}">
                     ${this.lastBackupDate
                             ? t('settings.last_backup_line', {date: new Date(this.lastBackupDate).toLocaleDateString(i18n.getLocale()), days: daysSince!}) + (overdue ? t('settings.backup_recommended_suffix') : '')
                             : t('settings.never_backed_up')}
@@ -794,10 +794,10 @@ export class SettingsPage extends LitElement {
                     <div class="h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
                         <div class="h-full ${pct > 90 ? 'bg-red-500' : pct > 70 ? 'bg-amber-500' : 'bg-emerald-600'}" style="width: ${Math.max(2, pct)}%"></div>
                     </div>` : null}
-                <div class="text-xs text-slate-400 px-1">${this.caps.isCapacitor ? t('settings.storage_native_info') : t('settings.storage_web_info')}</div>
+                <div class="text-sm text-slate-400 px-1">${this.caps.isCapacitor ? t('settings.storage_native_info') : t('settings.storage_web_info')}</div>
                 ${!this.caps.isCapacitor && persistence?.supported && !persistence.persisted ? html`
                     ${this.persistenceDenied
-                            ? html`<p class="text-xs text-amber-300 px-1">${t('settings.persistence_denied_hint')}</p>`
+                            ? html`<p class="text-sm text-amber-300 px-1">${t('settings.persistence_denied_hint')}</p>`
                             : html`<button class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-100 min-h-[44px]" ?disabled=${this.persistenceBusy}
                                            @click=${() => this.requestPersistentStorage()}>${this.persistenceBusy ? t('settings.persistence_requesting') : t('settings.persistence_request')}</button>`}
                 ` : null}
@@ -806,7 +806,7 @@ export class SettingsPage extends LitElement {
                             ?disabled=${this.busy} @click=${() => this.rebuildIndex()}>
                         <div>
                             <div class="text-amber-200 font-medium">${t('settings.repair_library')}</div>
-                            <div class="text-xs text-amber-300/90">${t('settings.repair_library_desc')}</div>
+                            <div class="text-sm text-amber-300/90">${t('settings.repair_library_desc')}</div>
                         </div>
                     </button>
                 ` : null}
@@ -815,7 +815,7 @@ export class SettingsPage extends LitElement {
                         data-testid="run-storage-audit-btn" ?disabled=${this.busy || this.storageAuditBusy} @click=${() => this.runStorageAudit()}>
                     <div>
                         <div class="text-sm text-slate-100">${t('settings.storage_audit_title')}</div>
-                        <div class="text-xs text-slate-400">${t('settings.storage_audit_desc')}</div>
+                        <div class="text-sm text-slate-400">${t('settings.storage_audit_desc')}</div>
                     </div>
                     <div class="text-xs text-slate-400 shrink-0" data-testid="storage-audit-summary">
                         ${this.storageAuditBusy ? t('settings.storage_audit_running')
@@ -836,7 +836,7 @@ export class SettingsPage extends LitElement {
                         ?disabled=${this.busy} @click=${() => this.nukeEverything()}>
                     ${this.erasing ? t('settings.erasing') : t('settings.erase_everything')}
                 </button>
-                <p class="text-xs text-slate-400 px-1 pt-2">${t('settings.erase_all_body')}</p>
+                <p class="text-sm text-slate-400 px-1 pt-2">${t('settings.erase_all_body')}</p>
             </section>
         `;
     }

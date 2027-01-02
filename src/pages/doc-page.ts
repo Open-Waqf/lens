@@ -29,6 +29,7 @@ import {pageFileBase, safeFileName as safeName} from '../lib/file-name';
 import {deleteWithUndo, LIBRARY_CHANGED} from '../services/pending-delete';
 import {onBack} from '../services/back-button';
 import {ConfirmModal} from '../components/confirm-modal';
+import {pickFolder} from '../services/pick-folder';
 import {ocrQueue} from '../services/ocr-queue';
 import {openInSigner, signerAvailable} from '../services/signer-handoff';
 
@@ -598,23 +599,8 @@ export class DocPage extends LitElement {
     /** Pick a folder from the ones in use, a new one, or none. */
     private async chooseFolder(): Promise<void> {
         if (!this.doc) return;
-        const NEW = '\u0000new', NONE = '\u0000none';
-        const choice = await ConfirmModal.choose({
-            title: t('library.move_to_folder'),
-            choices: [
-                ...this.folderSuggestions.filter(f => f !== this.doc!.folder).map(f => ({value: f, label: f})),
-                {value: NEW, label: t('doc.folder_new')},
-                ...(this.doc.folder ? [{value: NONE, label: t('library.unsorted')}] : []),
-            ],
-        });
-        if (choice === null) return;
-        let folder: string | null = choice;
-        if (choice === NONE) folder = null;
-        if (choice === NEW) {
-            const name = await ConfirmModal.prompt({title: t('doc.folder_new'), placeholder: t('doc.folder_placeholder'), confirm: t('library.move_confirm')});
-            if (!name?.trim()) return;
-            folder = name.trim();
-        }
+        const folder = await pickFolder(this.folderSuggestions.filter(f => f !== this.doc!.folder), !!this.doc.folder);
+        if (folder === undefined) return;
         await this.saveMeta({folder});
         await this.load();
     }
@@ -690,7 +676,7 @@ export class DocPage extends LitElement {
         }
 
         const visiblePages = this.filteredPages;
-        const tool = 'flex flex-col items-center justify-center gap-1 flex-1 py-2 rounded-xl text-[11px] font-semibold min-h-[52px] active:scale-95 transition-transform disabled:opacity-40';
+        const tool = 'flex flex-col items-center justify-center gap-1 flex-1 py-2 rounded-xl text-xs font-semibold min-h-[52px] active:scale-95 transition-transform disabled:opacity-40';
         return html`
             <div class="space-y-4 pb-24">
                 ${this.renderProgress()}
@@ -856,7 +842,7 @@ export class DocPage extends LitElement {
                 </div>
                 ${this.editingCorrectedText ? html`
                     <div class="p-3 rounded-lg border border-slate-800 bg-black/40 space-y-2">
-                        <div class="text-[11px] text-slate-400">${t('doc.edit_ocr_help')}</div>
+                        <div class="text-xs text-slate-400">${t('doc.edit_ocr_help')}</div>
                         <textarea class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 placeholder-slate-400 focus:outline-none focus:border-emerald-500 min-h-[120px] resize-y"
                                   style="direction: ${getTextDirection(this.correctedTextDraft)}; text-align: start;"
                                   placeholder=${t('doc.ocr_text_placeholder')}
@@ -921,7 +907,7 @@ export class DocPage extends LitElement {
     private renderViewer() {
         const currentPage = this.pages[this.viewerIndex];
         const q = this.searchQuery.trim().toLowerCase();
-        const tool = 'flex flex-col items-center justify-center gap-1 flex-1 py-2 rounded-xl text-[11px] font-semibold text-slate-200 hover:bg-white/10 min-h-[52px]';
+        const tool = 'flex flex-col items-center justify-center gap-1 flex-1 py-2 rounded-xl text-xs font-semibold text-slate-200 hover:bg-white/10 min-h-[52px]';
         return html`
             <div class="fixed inset-0 z-50 bg-black flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
                 <div class="px-2 py-1 flex items-center justify-between z-50 shrink-0">
@@ -970,7 +956,7 @@ export class DocPage extends LitElement {
                     </button>
                     <button class="${tool} text-red-300" type="button" aria-label=${t('doc.delete_page_title')} ?disabled=${!currentPage || this.busy}
                             @click=${async () => { if (!currentPage) return; this.viewerOpen = false; await this.deletePage(currentPage.id); }}>
-                        ${Icons.Close('w-6 h-6')}<span>${t('common.delete')}</span>
+                        ${Icons.Trash('w-6 h-6')}<span>${t('common.delete')}</span>
                     </button>
                 </div>
             </div>

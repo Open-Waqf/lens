@@ -1,21 +1,9 @@
 @import "tailwindcss";
 
+/* A phone on its side: wide, but little height. */
+@custom-variant short (@media (orientation: landscape) and (max-height: 500px));
+
 @layer base {
-    :root {
-        /* Default (Light Mode) */
-        --bg-default: #ffffff;
-        --text-default: #09090b; /* Almost black */
-        --primary: #2563eb; /* Blue 600 */
-    }
-
-    @media (prefers-color-scheme: dark) {
-        :root {
-            /* Dark Mode Overrides */
-            --bg-default: #09090b; /* Zinc 950 */
-            --text-default: #ffffff;
-        }
-    }
-
     html[dir='ltr'] {
         direction: ltr;
     }
@@ -28,9 +16,14 @@
         text-align: start;
     }
 
-    /* Translation-safe defaults: avoid clipped labels when strings get longer. */
+    /* Arabic letters join: space between them breaks the word. */
+    html[dir='rtl'] * {
+        letter-spacing: 0 !important;
+    }
+
+    /* A long word breaks only when it cannot fit on a line of its own, never to save room. */
     :where(button, a, label, p, h1, h2, h3, h4, h5, h6, span) {
-        overflow-wrap: anywhere;
+        overflow-wrap: break-word;
     }
 
     :where(input, textarea, select) {

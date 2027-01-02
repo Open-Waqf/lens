@@ -1087,9 +1087,9 @@ export class ScanPage extends LitElement {
                                 title=${t('scan.edit_page')} aria-label=${t('scan.edit_page')}
                                 @click=${() => void this.openExistingPageInEditor(it.id)}>
                             <img src=${it.url} class="w-full h-full object-contain" alt=${t('scan.thumbnail_alt', {index: idx + 1})}/>
-                            <div class="absolute bottom-1 left-1 text-[11px] font-bold text-white bg-black/60 px-1.5 py-0.5 rounded">${idx + 1}</div>
+                            <div class="absolute bottom-1 left-1 text-xs font-bold text-white bg-black/60 px-1.5 py-0.5 rounded">${idx + 1}</div>
                         </button>
-                        <button class="absolute -top-2 -right-2 w-8 h-8 bg-slate-800 text-slate-100 rounded-full flex items-center justify-center shadow-md border border-slate-600 active:scale-90 transition-transform"
+                        <button class="absolute -top-2 -right-2 w-8 h-8 before:absolute before:-inset-2 before:content-[''] bg-slate-800 text-slate-100 rounded-full flex items-center justify-center shadow-md border border-slate-600 active:scale-90 transition-transform"
                                 aria-label=${t('scan.remove_page')}
                                 @click=${(e: Event) => this.removePage(it.id, e)}>
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1143,7 +1143,7 @@ export class ScanPage extends LitElement {
                 <div class="flex items-center justify-between px-1">
                     <h1 class="text-2xl font-bold tracking-tight">${title}</h1>
                     ${!this.caps.isCapacitor ? html`
-                        <label class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-slate-400">
+                        <label class="flex items-center gap-2 text-xs font-bold text-slate-400">
                             ${t('scan.auto_capture')}
                             <button class="relative h-5 w-10 rounded-full transition-colors ${this.autoCapture ? 'bg-emerald-700' : 'bg-slate-700'}"
                                     aria-label=${t('scan.auto_capture')} aria-pressed=${this.autoCapture}
@@ -1200,8 +1200,9 @@ export class ScanPage extends LitElement {
                 ` : null}
 
                 ${stage === 'idle' && !this.session.hasPages ? html`
-                    <!-- Nothing scanned yet: one big button, no boxes -->
-                    <div class="flex-1 flex flex-col items-center justify-center text-center gap-6 py-6">
+                    <!-- Nothing scanned yet: one big button, no boxes. On its side: text and buttons beside each other. -->
+                    <div class="flex-1 flex flex-col short:flex-row short:items-center short:gap-8">
+                    <div class="flex-1 flex flex-col items-center justify-center text-center gap-6 py-6 short:gap-3 short:py-0">
                         ${this.replacePageId ? html`
                             <div class="text-sm text-slate-300">${t('scan.retake_body')}</div>
                         ` : html`
@@ -1213,7 +1214,7 @@ export class ScanPage extends LitElement {
                             <p class="text-slate-300 max-w-xs">${this.caps.isCapacitor ? t('scan.mode_quick_desc') : t('scan.idle_hint_web')}</p>
                         `}
                     </div>
-                    <div class="space-y-2 pb-2">
+                    <div class="space-y-2 pb-2 short:flex-1">
                         ${this.busy ? html`
                             <div class="w-full py-4 rounded-2xl border border-slate-800 bg-slate-900/70 text-slate-200 text-center font-semibold">
                                 ${t('scan.importing_files')}
@@ -1242,6 +1243,7 @@ export class ScanPage extends LitElement {
                             <button class="w-full py-3 text-slate-400 font-semibold hover:text-white min-h-[44px]" type="button"
                                     @click=${() => void this.exitScan()}>${this.session.exitLabel}</button>
                         ` : null}
+                    </div>
                     </div>
                 ` : null}
             </div>

@@ -825,7 +825,7 @@ export class PageEditor extends LitElement {
     }
 
     render() {
-        const chip = (active: boolean) => `px-4 py-2 rounded-full text-sm font-semibold transition-colors min-h-[44px] ${active ? 'bg-emerald-700 text-white' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'}`;
+        const chip = (active: boolean) => `px-3 min-[360px]:px-4 py-2 rounded-full text-sm font-semibold transition-colors min-h-[44px] ${active ? 'bg-emerald-700 text-white' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'}`;
         const tool = 'p-3 rounded-xl text-slate-200 hover:bg-slate-800 active:scale-95 transition-transform min-w-[44px] min-h-[44px] flex items-center justify-center disabled:opacity-40';
         return html`
             ${this.err ? html`
@@ -834,9 +834,10 @@ export class PageEditor extends LitElement {
                     <button aria-label=${t('editor.clear_error')} class="ml-2 font-bold" @click=${() => this.err = null}>✕</button>
                 </div>` : null}
 
-            <div class="flex-1 min-h-0 flex flex-col">
+            <!-- On its side: the page on one half at full height, everything else beside it. -->
+            <div class="flex-1 min-h-0 flex flex-col short:grid short:grid-cols-[minmax(0,1fr)_17rem] short:grid-rows-[auto_minmax(0,1fr)_auto]">
                 <!-- One row of controls: back, what this is, crop tools -->
-                <div class="flex items-center gap-1 px-2 py-1 shrink-0">
+                <div class="flex items-center gap-1 px-2 py-1 shrink-0 short:col-start-2 short:row-start-1">
                     <button class=${tool} type="button" aria-label=${t('common.back')} ?disabled=${this.busy} @click=${this.onCancel}>
                         ${Icons.Back(i18n.getDirection() === 'rtl' ? 'w-6 h-6 rotate-180' : 'w-6 h-6')}
                     </button>
@@ -864,7 +865,7 @@ export class PageEditor extends LitElement {
                 </div>
 
                 <!-- The stage: the document gets the rest of the screen -->
-                <div class="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden">
+                <div class="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden short:col-start-1 short:row-start-1 short:row-span-3">
                     ${this.cropMode ? html`
                         <canvas data-edges class="max-w-full max-h-full w-auto h-auto object-contain select-none z-10"
                                 style="touch-action: pan-y;"></canvas>
@@ -899,7 +900,7 @@ export class PageEditor extends LitElement {
 
                 <!-- Filters: three chips, nothing hidden -->
                 ${this.cropMode ? null : html`
-                    <div class="flex justify-center gap-2 px-4 py-2 shrink-0" role="group" aria-label=${t('editor.filter')}>
+                    <div class="flex justify-center gap-2 px-3 py-2 shrink-0 short:col-start-2 short:row-start-2 short:flex-wrap short:content-center" role="group" aria-label=${t('editor.filter')}>
                         ${FILTERS.map(({mode, labelKey}) => html`
                             <button type="button" class=${chip(this.filter === mode)} aria-pressed=${this.filter === mode}
                                     @click=${() => {
@@ -914,19 +915,19 @@ export class PageEditor extends LitElement {
                 `}
 
                 <!-- The main actions, always on the bottom edge -->
-                <div class="flex items-center gap-2 px-4 py-2 shrink-0 border-t border-slate-800 bg-slate-950">
+                <div class="flex items-center gap-2 px-4 py-2 shrink-0 border-t border-slate-800 bg-slate-950 short:col-start-2 short:row-start-3 short:flex-col-reverse short:items-stretch">
                     ${this.cropMode ? html`
-                        <button class="flex-1 px-4 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold min-h-[48px]"
+                        <button class="flex-1 short:flex-none px-4 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold min-h-[48px]"
                                 type="button" ?disabled=${this.isQuadInvalid} @click=${() => this.toggleCropMode()}>
                             ${t('editor.crop_done')}
                         </button>
                     ` : html`
-                        <button class="flex-1 px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold min-h-[48px] flex items-center justify-center gap-2"
+                        <button class="flex-1 short:flex-none px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold min-h-[48px] flex items-center justify-center gap-2"
                                 type="button" aria-label=${t('common.share_now')}
                                 ?disabled=${this.busy || this.isQuadInvalid} @click=${() => this.showShareSheet = true}>
                             ${Icons.Share('w-5 h-5 block')}<span>${t('common.share_now')}</span>
                         </button>
-                        <button class="flex-[1.4] px-4 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 active:bg-emerald-800 text-white font-bold min-h-[48px] flex items-center justify-center gap-2 disabled:opacity-50"
+                        <button class="flex-[1.4] short:flex-none px-4 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 active:bg-emerald-800 text-white font-bold min-h-[48px] flex items-center justify-center gap-2 disabled:opacity-50"
                                 type="button" aria-label=${t('scan.save_scan')}
                                 ?disabled=${this.busy || this.isQuadInvalid} @click=${() => void this.onSave()}>
                             ${this.busy

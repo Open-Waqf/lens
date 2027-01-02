@@ -110,7 +110,7 @@ test('contrast baseline: library, scan, settings key text meets WCAG AA', async 
     await assertContrast(page, [
         {selector: 'h1', minRatio: 4.5},
         {selector: 'input[placeholder*="Search"]', minRatio: 4.5},
-        {selector: 'nav span.text-\\[10px\\]', minRatio: 4.5},
+        {selector: 'nav span.text-xs', minRatio: 4.5},
     ]);
 
     await page.goto('/#/scan?new=1');

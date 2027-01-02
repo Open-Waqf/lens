@@ -120,12 +120,12 @@ test('Page Editor: share button opens explicit format sheet', async ({page}) => 
         ];
         el.requestUpdate();
     });
-    await expect(editor.getByRole('button', {name: /Share Now/i})).toBeEnabled();
+    await expect(editor.getByRole('button', {name: 'Share', exact: true})).toBeEnabled();
 
     await expect(editor.getByRole('button', {name: 'JPG', exact: true})).toHaveCount(0);
     await expect(editor.getByRole('button', {name: 'PDF', exact: true})).toHaveCount(0);
 
-    await editor.getByRole('button', {name: /Share Now/i}).click();
+    await editor.getByRole('button', {name: 'Share', exact: true}).click();
     await expect(page.getByRole('button', {name: 'Share as JPG'})).toBeVisible();
     await expect(page.getByRole('button', {name: 'Share as PDF'})).toBeVisible();
 });

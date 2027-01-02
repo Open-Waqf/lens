@@ -11,8 +11,8 @@ export class AuthLock extends LitElement {
         .overlay {
             position: fixed;
             inset: 0;
-            background: var(--bg-default, #09090b);
-            color: var(--text-default, #ffffff);
+            background: #020617; /* slate-950, as in the app */
+            color: #f1f5f9;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -41,11 +41,12 @@ export class AuthLock extends LitElement {
         }
 
         button {
-            background: var(--primary, #2563eb);
+            background: #007a55; /* emerald-700 */
             color: white;
             border: none;
             padding: 0.75rem 2rem;
-            border-radius: 8px;
+            border-radius: 12px;
+            min-height: 48px;
             font-weight: 600;
             cursor: pointer;
             font-size: 1rem;
@@ -57,7 +58,7 @@ export class AuthLock extends LitElement {
         }
 
         .error-msg {
-            color: #ef4444;
+            color: #fca5a5;
             margin-top: 1rem;
             font-size: 0.9rem;
         }
