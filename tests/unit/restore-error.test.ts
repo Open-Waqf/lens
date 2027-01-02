@@ -17,7 +17,7 @@ describe('mapRestoreError', () => {
     it('maps unsupported version errors to direct localized message', () => {
         const mapped = mapRestoreError(new Error('Vault file version is not supported.'));
         expect(mapped.direct).toBe(true);
-        expect(mapped.message).toBe('Vault file version is not supported.');
+        expect(mapped.message).toBe('This backup version is not supported. Update Lens and try again.');
     });
 
     it('keeps unexpected errors as wrapped candidates', () => {

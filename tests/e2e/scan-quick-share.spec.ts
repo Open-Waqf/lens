@@ -42,7 +42,7 @@ test('quick share from scan editor does not create a saved document', async ({pa
         el.requestUpdate();
     });
 
-    await page.locator('page-editor').getByRole('button', {name: /Share Now/i}).click();
+    await page.locator('page-editor').getByRole('button', {name: 'Share', exact: true}).click();
     await page.waitForTimeout(600);
     await expect(page.locator('confirm-modal')).toHaveCount(0);
 

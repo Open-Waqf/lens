@@ -140,7 +140,7 @@ test('Play Store screenshots', async ({page}, info) => {
     await page.goto('/#/settings');
     await expect(page.locator('settings-page')).toBeVisible();
     await page.getByRole('button', {name: lang === 'ar' ? /تصدير نسخة احتياطية/ : /Export Backup/}).click();
-    await page.getByPlaceholder('Password123').fill('store-2026');
+    await page.getByPlaceholder('Password').fill('store-2026');
     await page.getByRole('button', {name: lang === 'ar' ? 'تصدير' : 'Export', exact: true}).click();
     await expect.poll(() => page.evaluate(() => localStorage.getItem('sahifah.lastBackup')), {timeout: 60_000}).not.toBeNull();
     await page.reload();

@@ -21,7 +21,7 @@ vi.mock('../../src/services/filestore/opfs-store', () => ({
     opfsRemoveTree: (...args: any[]) => opfsRemoveTree(...args),
 }));
 
-describe('resetAllStorage: Erase Everything', () => {
+describe('resetAllStorage: Erase everything', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         state.native = false;

@@ -64,7 +64,7 @@ describe('PDF Unicode support', () => {
         }];
 
         await expect(buildPdfForDoc(mockStore as any, mockPages)).rejects.toThrow(
-            'Arabic OCR text layer requires bundled Arabic font.'
+            'Arabic text in a PDF needs the Arabic font'
         );
     });
 });

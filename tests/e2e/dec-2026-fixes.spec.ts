@@ -111,7 +111,7 @@ test('E.6 A script error does not cover a working screen with the "erase everyth
     await expect(page.locator('toast-notification')).toContainText(/./);
     await expect(page.getByRole('heading', {name: 'Library'})).toBeVisible();
     await expect(page.getByText('Something went wrong', {exact: true})).toHaveCount(0);
-    await expect(page.getByRole('button', {name: 'Factory Reset'})).toHaveCount(0);
+    await expect(page.getByRole('button', {name: 'Erase everything'})).toHaveCount(0);
 });
 
 test('E.7 The document page does not read its thumbnails again while OCR runs', async ({page}) => {

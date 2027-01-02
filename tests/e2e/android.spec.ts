@@ -111,7 +111,7 @@ test.describe('A. Android app (fake Android bridge) @phone', () => {
         await scanOnePage(page);
         await page.goto('/#/settings');
         await page.getByRole('button', {name: /Export Backup/}).click();
-        await page.getByPlaceholder('Password123').fill('test-1234');
+        await page.getByPlaceholder('Password').fill('test-1234');
         await page.getByRole('button', {name: 'Export', exact: true}).click();
         await expect.poll(async () => (await nativeCalls(page, 'Share')).length, {timeout: 20000}).toBe(1);
         const share = (await nativeCalls(page, 'Share'))[0];
@@ -283,7 +283,7 @@ test.describe('A. Android app (fake Android bridge) @phone', () => {
         await scanOnePage(page);
         await page.goto('/#/settings');
         await page.getByRole('button', {name: /Export Backup/}).click();
-        await page.getByPlaceholder('Password123').fill('test-1234');
+        await page.getByPlaceholder('Password').fill('test-1234');
         await page.getByRole('button', {name: 'Export', exact: true}).click();
         await expect.poll(async () => (await nativeCalls(page, 'Share')).length, {timeout: 20000}).toBe(1);
         await page.waitForTimeout(500);

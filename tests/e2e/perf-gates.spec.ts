@@ -386,7 +386,7 @@ test('PERF-EXPORT-001 export 100-doc vault <= 60s @perf', async ({page}) => {
 
     const downloadPromise = page.waitForEvent('download');
     await page.locator('button:has-text("Export Backup")').click();
-    await page.getByPlaceholder('Password123').fill('perf123456');
+    await page.getByPlaceholder('Password').fill('perf123456');
 
     const t0 = Date.now();
     await page.getByRole('button', {name: 'Export', exact: true}).click();
@@ -406,8 +406,8 @@ test('PERF-RESET-001 nuclear reset 500-doc vault <= 3s @perf', async ({page}) =>
 
 
     const t0 = Date.now();
-    await page.getByRole('button', {name: 'Erase Everything'}).click();
-    await page.getByRole('button', {name: 'Wipe Everything', exact: true}).click();
+    await page.getByRole('button', {name: 'Erase everything'}).click();
+    await page.getByRole('dialog').getByRole('button', {name: 'Erase everything'}).click();
 
     await page.waitForURL(/#\/settings/, {timeout: 15000});
     await page.waitForLoadState('domcontentloaded');

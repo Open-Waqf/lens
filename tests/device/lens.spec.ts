@@ -69,7 +69,7 @@ test('P.6 Backup made on the phone restores on the phone with the same password'
     await expect(page.locator('page-editor')).toBeHidden({timeout: 30_000});
     await page.evaluate(() => { location.hash = '#/settings'; });
     await page.getByRole('button', {name: /Export Backup/}).click();
-    await page.getByPlaceholder('Password123').fill('test-1234');
+    await page.getByPlaceholder('Password').fill('test-1234');
     await page.getByRole('button', {name: 'Export', exact: true}).click();
     await expect.poll(topActivity, {timeout: 30_000}).toContain('intentresolver');
     // Read the exported file from the app's private storage before the share sheet closes.

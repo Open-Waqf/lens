@@ -25,7 +25,7 @@ async function exportBackupBuffer(page: Page, password: string): Promise<Buffer>
         try {
             const downloadPromise = page.waitForEvent('download', {timeout: 10000});
             await page.locator('button:has-text("Export Backup")').click();
-            await page.getByPlaceholder('Password123').fill(password);
+            await page.getByPlaceholder('Password').fill(password);
             await page.getByRole('button', {name: 'Export', exact: true}).click();
             const download = await downloadPromise;
             const failure = await download.failure();
@@ -141,10 +141,10 @@ test('core flow works offline and does not attempt external network', async ({pa
     await page.goto('/#/settings');
     const backupBuffer = await exportBackupBuffer(page, 'offline123');
 
-    await page.getByRole('button', {name: 'Erase Everything'}).click();
+    await page.getByRole('button', {name: 'Erase everything'}).click();
     // Erasing ends with a page reload: wait for it, or the next steps run on the old page.
     const reloaded = page.waitForEvent('load', {timeout: 30000});
-    await page.getByRole('button', {name: 'Wipe Everything', exact: true}).click();
+    await page.getByRole('dialog').getByRole('button', {name: 'Erase everything'}).click();
     await reloaded;
 
     await page.waitForURL(/#\/settings/, {timeout: 15000});

@@ -69,11 +69,11 @@ test('manual OCR correction saves corrected text and updates search index', asyn
     await page.goto(`/#/doc/${docId}`);
     await page.getByTestId('btn-text').click();
     await page.getByRole('button', {name: 'Correct the text'}).click();
-    const editor = page.getByPlaceholder('Type corrected OCR text...');
+    const editor = page.getByPlaceholder('Type the corrected text...');
     await editor.fill('verified arabic correction');
-    await page.getByRole('button', {name: 'Save OCR Text'}).click();
+    await page.getByRole('button', {name: 'Save text'}).click();
 
-    await expect(page.getByText('Corrected OCR text saved.')).toBeVisible({timeout: 5000});
+    await expect(page.getByText('Your text is saved.')).toBeVisible({timeout: 5000});
     await expect.poll(async () => await readDoc(page, docId)).toMatchObject({
         correctedOcrText: 'verified arabic correction',
         searchIndex: 'verified arabic correction'

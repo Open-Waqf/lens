@@ -93,7 +93,7 @@ test('T.6 a page shared alone from the editor is named from its own text, not th
         q.onsuccess = () => { const r = q.result.transaction(['pages']).objectStore('pages').getAll(); r.onsuccess = () => { q.result.close(); resolve(r.result.filter((p: any) => p.ocrStatus === 'done').length); }; };
     })), {timeout: 120_000}).toBe(2);
     const download = page.waitForEvent('download');
-    await page.getByRole('button', {name: 'Share Now'}).click();
+    await page.getByRole('button', {name: 'Share', exact: true}).click();
     await page.getByRole('button', {name: 'Share as PDF'}).click();
     const name = (await download).suggestedFilename();
     expect(name, 'not the first page\'s name').not.toMatch(/^Facture/);

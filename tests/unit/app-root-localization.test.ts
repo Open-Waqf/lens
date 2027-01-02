@@ -11,6 +11,6 @@ describe('app-root localization keys', () => {
         expect(t('nav.settings')).toBe('Settings');
         expect(t('app.fatal_title')).toBe('Something went wrong');
         expect(t('app.reload')).toBe('Reload App');
-        expect(t('app.factory_reset')).toBe('Factory Reset');
+        expect(t('app.factory_reset')).toBe('Erase everything');
     });
 });

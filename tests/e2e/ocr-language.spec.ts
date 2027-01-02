@@ -14,7 +14,7 @@ test.beforeEach(async ({page}) => {
 });
 
 function ocrLanguageSelect(page: Page) {
-    return page.locator('label').filter({hasText: 'OCR Language'}).locator('select');
+    return page.locator('label').filter({hasText: 'Text language'}).locator('select');
 }
 
 test('OCR language defaults to Arabic+English', async ({page}) => {

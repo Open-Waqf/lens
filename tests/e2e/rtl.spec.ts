@@ -19,7 +19,7 @@ test('R.1 the phone language picks Arabic, right-to-left, on first start @rtl-on
 });
 
 test('R.2 library, scan and settings fit the screen in Arabic @rtl-only', async ({page}) => {
-    for (const [hash, heading] of [['#/library', 'المكتبة'], ['#/scan?new=1', 'المسح'], ['#/settings', 'الإعدادات']]) {
+    for (const [hash, heading] of [['#/library', 'المكتبة'], ['#/scan?new=1', 'المسح الضوئي'], ['#/settings', 'الإعدادات']]) {
         await page.goto('/' + hash);
         await expect(page.getByText(heading, {exact: true}).first()).toBeVisible();
         await expectNoSidewaysScroll(page);

@@ -90,7 +90,7 @@ test('core flow scan -> OCR -> save -> search -> export does not require outboun
     await page.goto('/#/settings');
     const downloadPromise = page.waitForEvent('download');
     await page.locator('button:has-text("Export Backup")').click();
-    await page.getByPlaceholder('Password123').fill('networkGate123');
+    await page.getByPlaceholder('Password').fill('networkGate123');
     await page.getByRole('button', {name: 'Export', exact: true}).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename().endsWith('.slbk')).toBe(true);

@@ -38,8 +38,8 @@ test('D.1 a failed promise in the background shows a short message, not the cras
     await page.goto('/#/library');
     await expect(page.getByRole('heading', {name: 'Library'})).toBeVisible();
     await page.evaluate(() => { void Promise.reject(new Error('a plugin call failed')); });
-    await expect(page.getByText('Something did not work. Your documents are safe.')).toBeVisible();
-    await expect(page.getByText('Something went wrong')).toHaveCount(0);
+    await expect(page.getByText('Something went wrong. Please try again.')).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Reload'})).toHaveCount(0);
     await expect(page.getByRole('heading', {name: 'Library'})).toBeVisible();
 });
 
@@ -58,7 +58,7 @@ test('D.3 Settings has no OCR on/off switch (every page is read anyway)', async 
     await page.goto('/#/settings');
     await expect(page.getByRole('switch', {name: 'App Lock'})).toBeVisible();
     await expect(page.getByRole('switch', {name: /Text Recognition/})).toHaveCount(0);
-    await expect(page.getByText('OCR language', {exact: false})).toBeVisible();
+    await expect(page.getByText('Text language', {exact: true})).toBeVisible();
 });
 
 test('D.4 the web import accepts photos only', async ({page}) => {

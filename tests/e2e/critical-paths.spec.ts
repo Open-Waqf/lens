@@ -27,7 +27,7 @@ async function exportBackupBuffer(page: Page, password: string): Promise<Buffer>
             const downloadPromise = page.waitForEvent('download', {timeout: 10000});
             await page.locator('button:has-text("Export Backup")').click();
 
-            const passwordInput = page.getByPlaceholder('Password123');
+            const passwordInput = page.getByPlaceholder('Password');
             await passwordInput.waitFor({state: 'visible', timeout: 10000});
             await passwordInput.fill(password);
             await page.getByRole('button', {name: 'Export', exact: true}).click();
@@ -124,7 +124,7 @@ test('Disaster Recovery Flow: Import -> Encrypt -> Wipe -> Restore', async ({pag
     // 5. WIPE
     await page.goto('/#/settings');
     const dangerZone = page.locator('#DangerZone');
-    const eraseBtn = dangerZone.getByRole('button', {name: 'Erase Everything'});
+    const eraseBtn = dangerZone.getByRole('button', {name: 'Erase everything'});
     await expect(eraseBtn).toBeVisible({timeout: 10000});
     await expect(eraseBtn).toBeEnabled({timeout: 10000});
     await eraseBtn.click({force: true});
