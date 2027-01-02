@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The app's background color (slate-950 in the web app's theme). -->
+    <!-- The launch screen. -->
     <color name="splash_background">#0F172A</color>
+    <!-- The app's background (slate-950 in the web app's theme). -->
+    <color name="app_background">#020617</color>
 </resources>

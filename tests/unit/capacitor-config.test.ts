@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import config from '../../capacitor.config';
 
@@ -11,6 +12,10 @@ describe('Capacitor config', () => {
     it('is dark behind the page while the app starts, in phone light mode too', () => {
         // Regression (Jan 2027): a white flash at start on a phone in light mode.
         expect(config.backgroundColor).toBe('#020617');
+        // The strips behind the system bars take the colour of the Android theme instead.
+        const res = 'android/app/src/main/res/values/';
+        expect(fs.readFileSync(res + 'styles.xml', 'utf8')).toMatch(/name="AppTheme\.NoActionBar"[^]*?name="android:windowBackground">@color\/app_background<[^]*?<\/style>/);
+        expect(fs.readFileSync(res + 'splash.xml', 'utf8')).toContain('<color name="app_background">#020617</color>');
     });
 
     it('declares no notification plugins (Lens sends no notifications)', () => {
