@@ -67,7 +67,6 @@ export class SettingsPage extends LitElement {
 
 
     @state() private ocrLang = 'ara+eng';
-    @state() private clearClipboardAfter60s = false;
     @state() private hasIndexRisk = false;
     @state() private storageAuditBusy = false;
     @state() private storageAuditFound = 0;
@@ -129,7 +128,6 @@ export class SettingsPage extends LitElement {
         const s = await settings.get();
         this.requireAuth = s.requireAuth;
         this.ocrLang = s.ocrLang || 'ara+eng';
-        this.clearClipboardAfter60s = s.clearClipboardAfter60s;
     }
 
     private async refreshStorageRisk() {
@@ -212,11 +210,6 @@ export class SettingsPage extends LitElement {
     private setLocale(locale: LocaleCode) {
         if (!i18n.setLocale(locale)) return;
         this.requestUpdate();
-    }
-
-    private toggleClipboardAutoClear() {
-        this.clearClipboardAfter60s = !this.clearClipboardAfter60s;
-        settings.setClipboardAutoClear(this.clearClipboardAfter60s);
     }
 
     private async toggleAuth() {
@@ -732,7 +725,6 @@ export class SettingsPage extends LitElement {
                             <option value=${opt.code} ?selected=${opt.code === i18n.getLocale()}>${opt.code === 'ar' ? t('settings.language_ar') : t('settings.language_en')}</option>`)}
                     </select>
                 </label>
-                ${this.renderToggle(t('settings.clipboard_auto_clear'), t('settings.clipboard_auto_clear_desc'), this.clearClipboardAfter60s, () => this.toggleClipboardAutoClear())}
             </section>
         `;
     }

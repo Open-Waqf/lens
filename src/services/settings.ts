@@ -1,10 +1,10 @@
 // Removed in Nov 2026 (they did nothing or never worked): Vault Mode, the mirror backup
 // folder, the Quick/Manual scan mode and the OCR on/off switch (every page was read anyway).
-// Their old localStorage keys are simply ignored.
+// Jan 2027: clearing the clipboard after 60 seconds (Android does not let the page read the
+// clipboard, so nothing was ever cleared). Their old localStorage keys are simply ignored.
 export interface AppSettings {
     requireAuth: boolean;
     ocrLang: string;
-    clearClipboardAfter60s: boolean;
 }
 
 // Internal constants for the local "app-lock enabled" marker.
@@ -19,7 +19,6 @@ const KEYS = {
     // We rename the key so it doesn't look like a boolean
     LOCK_INTEGRITY: 'sahifah.integrity_check',
     OCR_LANG: 'sahifah.ocrLang',
-    CLIPBOARD_AUTO_CLEAR: 'sahifah.clipboardAutoClear',
 };
 
 class SettingsService {
@@ -46,18 +45,11 @@ class SettingsService {
         return {
             requireAuth: isLocked,
             ocrLang,
-            clearClipboardAfter60s: localStorage.getItem(KEYS.CLIPBOARD_AUTO_CLEAR) === '1',
         };
     }
 
     setOcrLang(lang: string) {
         localStorage.setItem(KEYS.OCR_LANG, lang);
-        this._notify();
-    }
-
-
-    setClipboardAutoClear(enable: boolean) {
-        localStorage.setItem(KEYS.CLIPBOARD_AUTO_CLEAR, enable ? '1' : '0');
         this._notify();
     }
 

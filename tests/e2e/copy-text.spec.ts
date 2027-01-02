@@ -66,33 +66,17 @@ async function seedDocWithOcr(page: import('./support/test').Page): Promise<void
 test.beforeEach(async ({page}) => {
     await page.addInitScript(() => {
         localStorage.setItem('sahifah.welcomeSeen', '1');
-        (window as any).__sahifahClipboardClearDelayMs = 100;
         (window as any).Capacitor = {isNativePlatform: () => false, platform: 'web'};
     });
 });
 
-test('clipboard auto-clear removes copied OCR text when enabled', async ({page}) => {
+test('Copy text puts the text of the page on the clipboard', async ({page}) => {
     await page.goto('/#/settings');
-    await page.getByRole('switch', {name: 'Clipboard Auto-Clear'}).click();
-
+    await expect(page.getByRole('switch', {name: 'App Lock'})).toBeVisible();
+    await expect(page.getByRole('switch', {name: /clipboard/i})).toHaveCount(0); // it never worked on Android
     await seedDocWithOcr(page);
     await page.goto('/#/doc/doc-clip-1');
     await page.getByTestId('btn-text').click();
     await page.getByRole('button', {name: 'Copy text'}).click();
-
-    await expect.poll(async () => page.evaluate(async () => navigator.clipboard.readText())).toContain('Sample OCR text');
-    await page.waitForTimeout(200);
-    await expect.poll(async () => page.evaluate(async () => navigator.clipboard.readText())).toBe('');
-});
-
-test('clipboard auto-clear keeps copied OCR text when disabled', async ({page}) => {
-    await page.goto('/#/settings');
-    await seedDocWithOcr(page);
-    await page.goto('/#/doc/doc-clip-1');
-    await page.getByTestId('btn-text').click();
-    await page.getByRole('button', {name: 'Copy text'}).click();
-
-    await expect.poll(async () => page.evaluate(async () => navigator.clipboard.readText())).toContain('Sample OCR text');
-    await page.waitForTimeout(250);
     await expect.poll(async () => page.evaluate(async () => navigator.clipboard.readText())).toContain('Sample OCR text');
 });

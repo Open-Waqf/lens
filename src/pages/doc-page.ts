@@ -19,7 +19,6 @@ import {ImpactStyle} from '@capacitor/haptics';
 import {shareFile, shareFiles} from "../services/share";
 import {AuthService} from "../services/auth-service";
 import {i18n, t} from '../lib/i18n';
-import {writeClipboardWithAutoClear} from '../services/clipboard';
 import {showToast} from '../components/toast-notification';
 import {PDFDocument} from 'pdf-lib';
 import {Icons} from '../components/icons';
@@ -381,7 +380,7 @@ export class DocPage extends LitElement {
             return;
         }
         try {
-            await writeClipboardWithAutoClear(text);
+            await navigator.clipboard.writeText(text);
             showToast(t('doc.copied_text'), 'success');
         } catch {
             showToast(t('doc.copy_failed'), 'error');

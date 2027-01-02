@@ -1,6 +1,6 @@
 # Privacy Policy for Sahifah Lens (العدسة)
 
-**Last Updated: November 2026**
+**Last Updated: January 2027**
 
 ## 1. Our Commitment
 
@@ -24,7 +24,8 @@ is simple: **We do not collect, see, or store your data.**
 * **App Lock (optional):** When you turn on App Lock, the Android app asks for your fingerprint or face (Android's own
   prompt) when it opens and when it comes back from the background. Lens never sees or stores your biometric data.
   With App Lock on, the app's screen is hidden in Recents and screenshots are blocked.
-* **Clipboard:** "Copy text" puts the page text on the clipboard. An optional setting clears it after 60 seconds.
+* **Clipboard:** "Copy text" puts the page text on the clipboard, where other apps can read it when you paste.
+  It stays there until you copy something else or your device clears it.
 
 ## 3. Personal Information
 
