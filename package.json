@@ -29,7 +29,7 @@
   "dependencies": {
     "@capacitor-mlkit/document-scanner": "^8.2.2",
     "@capacitor/android": "^8.7.1",
-    "@capacitor/app": "^8.1.2",
+    "@capacitor/app": "^9.0.3",
     "@capacitor/core": "^8.7.1",
     "@capacitor/filesystem": "^8.1.5",
     "@capacitor/haptics": "^8.0.2",
