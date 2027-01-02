@@ -87,7 +87,7 @@ const cap = spawn('npx', [
     'cap', 'run', 'android', '--no-sync',
     '--live-reload', '--host', 'localhost', '--port', String(PORT), '--forwardPorts', `${PORT}:${PORT}`,
     ...capArgs,
-], {cwd: ROOT, stdio: 'inherit', env});
+], {cwd: ROOT, stdio: 'inherit', env: {...env, ORG_GRADLE_PROJECT_lensLive: '1'}}); // network allowed: see build.gradle
 
 cap.on('exit', (code) => {
     vite.kill();

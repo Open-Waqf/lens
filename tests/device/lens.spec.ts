@@ -214,3 +214,8 @@ test('P.11 A shared photo does not come in again when Android closed Lens in the
         adb('shell', 'rm', '-f', photo);
     }
 });
+
+test('P.12 Android gives Lens no right to use the network', async ({app: {page}}) => {
+    await expect(page.getByRole('heading', {name: 'Library'})).toBeVisible();
+    expect(adb('shell', 'dumpsys', 'package', APP_ID)).not.toContain('android.permission.INTERNET');
+});

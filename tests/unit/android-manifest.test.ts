@@ -23,6 +23,11 @@ describe('Android manifest: documents never leave the device', () => {
         }
     });
 
+    it('has no right to use the network (Jan 2027)', () => {
+        expect(manifest).toMatch(/<uses-permission android:name="android\.permission\.INTERNET" tools:node="remove" \/>/);
+        expect(manifest.match(/permission\.INTERNET/g)).toHaveLength(1);
+    });
+
     it('asks for no camera, storage or location permission', () => {
         expect(manifest).not.toMatch(/permission\.(CAMERA|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|ACCESS_FINE_LOCATION)/);
     });

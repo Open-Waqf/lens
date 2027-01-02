@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <application
         android:allowBackup="false"
         android:fullBackupContent="false"
@@ -49,7 +50,7 @@
         </intent>
     </queries>
 
-    <!-- Permissions -->
-
-    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- No network: Android itself keeps the app offline. "remove" also drops the permission
+         when a library asks for it. Only `npm run android:live` gets it back (src/live). -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
 </manifest>

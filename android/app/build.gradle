@@ -40,6 +40,8 @@ android {
             }
         }
     }
+    // `npm run android:live` loads the page from the computer, so only then the app may use the network.
+    if (project.hasProperty('lensLive')) sourceSets.debug.manifest.srcFile 'src/live/AndroidManifest.xml'
     buildTypes {
         // Test builds install next to the Play Store app: own id and name ("Lens Dev",
         // see src/debug/res), own data.

@@ -36,7 +36,8 @@ library and in Settings, except on an iPhone or iPad; the Android app does not s
 * **App Lock (Android).** Fingerprint, face or the phone's PIN. The app is hidden in Recents and
   screenshots are blocked while it is on.
 * **Private.** Nothing is uploaded: no analytics, no crash reports, no account. Every browser
-  test and every phone test fails if the app reaches the network.
+  test and every phone test fails if the app reaches the network, and the Android app does not
+  have the INTERNET permission.
 
 Good to know:
 
