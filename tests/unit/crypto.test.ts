@@ -1,4 +1,4 @@
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {
     decryptStream,
     encryptStream,
@@ -133,6 +133,26 @@ describe('Critical: Backup Encryption Protocol', () => {
         expect(header.ivHex.length).toBe(24);
         expect(header.docCount).toBe(7);
         expect(header.metaLen).toBeGreaterThan(0);
+    });
+
+    it('refuses a file that asks for an absurd number of key rounds, before any work (Jan 2027)', async () => {
+        const derive = vi.spyOn(crypto.subtle, 'deriveKey').mockRejectedValue(new Error('the key was being made'));
+        try {
+            for (const [version, littleEndian] of [[3, false], [2, true]] as const) {
+                const file = new Uint8Array(200);
+                file.set([83, 76, 66, 75]);
+                const view = new DataView(file.buffer);
+                view.setUint16(4, version, littleEndian);
+                const at = version === 3 ? 7 : 6;
+                if (version === 3) file.set([1], 6);
+                view.setUint32(at, 0xffffffff, littleEndian);
+                if (version === 3) { file[11] = 16; file[28] = 12; }
+                await expect(streamToString(decryptStream(bytesToStream(file), 'x'))).rejects.toThrowError('Vault file is corrupted or incomplete.');
+            }
+            expect(derive).not.toHaveBeenCalled();
+        } finally {
+            derive.mockRestore();
+        }
     });
 
     it('uses unique salt and IV for each export', async () => {

@@ -1,5 +1,7 @@
 const PBKDF2_ITERATIONS_DEFAULT = 600000;
 const PBKDF2_ITERATIONS_MIN = 100000;
+/** A file that asks for more is refused: the largest number it can hold would keep a phone busy for hours. */
+const PBKDF2_ITERATIONS_MAX = 10_000_000;
 const SALT_SIZE = 16;
 const IV_SIZE = 12;
 const TAG_LENGTH_BITS = 128;
@@ -14,6 +16,7 @@ const MAX_META_SIZE = 4 * 1024 * 1024;
 const HEADER_FIXED_SIZE = 4 + 2 + 1 + 4 + 1 + SALT_SIZE + 1 + IV_SIZE + 8;
 export const ERR_INCORRECT_PASSWORD = 'Incorrect password.';
 export const ERR_CORRUPTED_VAULT = 'Vault file is corrupted or incomplete.';
+export const ERR_NOT_A_BACKUP = 'Invalid file format: Not a SLBK backup';
 export const ERR_UNSUPPORTED_VAULT_VERSION = 'Vault file version is not supported.';
 
 export type EncryptOptions = {
@@ -59,7 +62,7 @@ async function deriveAesKey(password: string, salt: Uint8Array, iterations: numb
 
 function toSafeIterations(input?: number): number {
     if (!input || !Number.isFinite(input)) return PBKDF2_ITERATIONS_DEFAULT;
-    return Math.max(PBKDF2_ITERATIONS_MIN, Math.floor(input));
+    return Math.min(PBKDF2_ITERATIONS_MAX, Math.max(PBKDF2_ITERATIONS_MIN, Math.floor(input)));
 }
 
 function writeUint64BE(view: DataView, offset: number, value: number): void {
@@ -265,7 +268,7 @@ async function decryptV3(reader: ChunkReader, password: string): Promise<AsyncGe
     }
 
     const iterations = await reader.readUint32BE();
-    if (iterations < PBKDF2_ITERATIONS_MIN) {
+    if (iterations < PBKDF2_ITERATIONS_MIN || iterations > PBKDF2_ITERATIONS_MAX) {
         throw new Error(ERR_CORRUPTED_VAULT);
     }
 
@@ -338,6 +341,9 @@ async function decryptLegacyAfterMagic(
     }
 
     const iterations = await reader.readUint32LE();
+    if (iterations > PBKDF2_ITERATIONS_MAX) {
+        throw new Error(ERR_CORRUPTED_VAULT);
+    }
     const salt = await reader.readExactly(SALT_SIZE);
 
     const key = await deriveAesKey(password, salt, iterations);
@@ -380,7 +386,7 @@ export async function* decryptStream(
         const magic = await reader.readExactly(4);
         const magicStr = new TextDecoder().decode(magic);
         if (magicStr !== HEADER_MAGIC) {
-            throw new Error('Invalid file format: Not a SLBK backup');
+            throw new Error(ERR_NOT_A_BACKUP);
         }
 
         const versionBytes = await reader.readExactly(2);

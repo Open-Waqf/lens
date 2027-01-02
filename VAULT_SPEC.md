@@ -23,7 +23,7 @@ All multi-byte integers are **big-endian** for v3.
 1. `[MAGIC]` 4 bytes: ASCII `SLBK` (`0x53 0x4c 0x42 0x4b`)
 2. `[VERSION]` 2 bytes: `0x0003`
 3. `[KDF]` 1 byte: `0x01` = PBKDF2-SHA-256
-4. `[ITERATIONS]` 4 bytes: unsigned integer (minimum `100000`, default `600000`)
+4. `[ITERATIONS]` 4 bytes: unsigned integer (minimum `100000`, maximum `10000000`, default `600000`; anything else is refused before the key is made)
 5. `[SALT_LEN]` 1 byte: `0x10`
 6. `[SALT]` 16 bytes: random bytes from `crypto.getRandomValues()`
 7. `[IV_LEN]` 1 byte: `0x0c`
