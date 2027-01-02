@@ -8,6 +8,11 @@ describe('Capacitor config', () => {
         expect((config.plugins as any)?.SystemBars?.style).toBe('DARK');
     });
 
+    it('is dark behind the page while the app starts, in phone light mode too', () => {
+        // Regression (Jan 2027): a white flash at start on a phone in light mode.
+        expect(config.backgroundColor).toBe('#020617');
+    });
+
     it('declares no notification plugins (Lens sends no notifications)', () => {
         expect(Object.keys(config.plugins || {})).toEqual(['SystemBars']);
     });
